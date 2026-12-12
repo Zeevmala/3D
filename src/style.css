@@ -3,6 +3,8 @@
 @font-face { font-family: 'Rubik'; font-weight: 400; font-display: swap; src: url('/fonts/rubik-latin-400-normal.woff2') format('woff2'); unicode-range: U+0000-024F, U+2000-206F; }
 @font-face { font-family: 'Rubik'; font-weight: 600; font-display: swap; src: url('/fonts/rubik-latin-600-normal.woff2') format('woff2'); unicode-range: U+0000-024F, U+2000-206F; }
 
+@font-face { font-family: 'Rubik'; font-weight: 400; font-display: swap; src: url('/fonts/rubik-latin-ext-400-normal.woff2') format('woff2'); unicode-range: U+0100-024F, U+1E00-1EFF; }
+
 :root {
   --ink: #2a2622;
   --ink-soft: #6a6157;

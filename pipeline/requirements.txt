@@ -1,0 +1,6 @@
+numpy
+orjson
+pillow
+pyarrow>=18
+rasterio
+shapely>=2

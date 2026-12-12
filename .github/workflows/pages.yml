@@ -21,6 +21,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # Map data lives on the orphan `data` branch (built by pipeline/), not in main.
+      - uses: actions/checkout@v4
+        with:
+          ref: data
+          path: dist/data
+      - run: rm -rf dist/data/.git
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
