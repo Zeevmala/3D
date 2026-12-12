@@ -1,0 +1,101 @@
+@font-face { font-family: 'Rubik'; font-weight: 400; font-display: swap; src: url('/fonts/rubik-hebrew-400-normal.woff2') format('woff2'); unicode-range: U+0590-05FF, U+FB1D-FB4F; }
+@font-face { font-family: 'Rubik'; font-weight: 600; font-display: swap; src: url('/fonts/rubik-hebrew-600-normal.woff2') format('woff2'); unicode-range: U+0590-05FF, U+FB1D-FB4F; }
+@font-face { font-family: 'Rubik'; font-weight: 400; font-display: swap; src: url('/fonts/rubik-latin-400-normal.woff2') format('woff2'); unicode-range: U+0000-024F, U+2000-206F; }
+@font-face { font-family: 'Rubik'; font-weight: 600; font-display: swap; src: url('/fonts/rubik-latin-600-normal.woff2') format('woff2'); unicode-range: U+0000-024F, U+2000-206F; }
+
+:root {
+  --ink: #2a2622;
+  --ink-soft: #6a6157;
+  --paper: rgba(255, 252, 246, 0.94);
+  --line: rgba(42, 38, 34, 0.14);
+  --accent: #b9564f;
+  font-family: 'Rubik', 'Noto Sans Hebrew', system-ui, sans-serif;
+  color: var(--ink);
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+#map { position: fixed; inset: 0; background: #e4dcc6; }
+
+#panel {
+  position: fixed;
+  inset-block-start: 12px;
+  inset-inline-start: 12px;
+  width: 290px;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  padding: 14px 16px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 6px 24px rgba(42, 38, 34, 0.18);
+  backdrop-filter: blur(6px);
+  z-index: 2;
+}
+#panel[hidden] { display: none; }
+#panel header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+h1 { font-size: 1.2rem; font-weight: 600; margin: 0; line-height: 1.25; }
+.subtitle { margin: 2px 0 0; font-size: 0.82rem; color: var(--ink-soft); }
+h2 { font-size: 0.78rem; font-weight: 600; margin: 0 0 8px; color: var(--ink-soft); }
+section { margin-block-start: 14px; padding-block-start: 12px; border-block-start: 1px solid var(--line); }
+
+button { font: inherit; color: inherit; cursor: pointer; }
+.ghost { background: none; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; font-size: 0.8rem; white-space: nowrap; }
+.ghost:hover, .chips button:hover { border-color: var(--accent); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 0.84rem; min-height: 34px; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.row { display: flex; justify-content: space-between; font-size: 0.86rem; }
+output { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+input[type='range'] { width: 100%; accent-color: var(--accent); margin: 6px 0 10px; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; padding: 4px 0; }
+.check input { accent-color: var(--accent); width: 16px; height: 16px; }
+
+#legend-ramp { height: 12px; border-radius: 6px; border: 1px solid var(--line); }
+#legend-ticks { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--ink-soft); margin-block-start: 3px; direction: ltr; }
+.swatch-row { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; margin-block-start: 8px; }
+.swatch { width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--line); flex: none; }
+.hint { font-size: 0.76rem; color: var(--ink-soft); margin: 8px 0 0; }
+
+#panel-toggle {
+  display: none;
+  position: fixed;
+  inset-block-start: 12px;
+  inset-inline-start: 12px;
+  z-index: 3;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  font-size: 1.1rem;
+}
+
+#readout {
+  position: fixed;
+  inset-block-end: 34px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 1;
+}
+#readout:empty { display: none; }
+
+.maplibregl-popup-content { font-family: inherit; border-radius: 10px; padding: 10px 14px; font-size: 0.85rem; }
+.popup h3 { margin: 0 0 4px; font-size: 0.95rem; font-weight: 600; }
+.popup dl { margin: 0; display: grid; grid-template-columns: auto auto; gap: 2px 12px; }
+.popup dt { color: var(--ink-soft); }
+.popup dd { margin: 0; }
+
+@media (max-width: 640px) {
+  #panel-toggle { display: block; }
+  #panel { inset-block-start: 62px; width: min(290px, calc(100vw - 24px)); max-height: calc(100dvh - 110px); }
+}

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ישראל בתלת־ממד</title>
+    <meta name="description" content="3D map of Israel: terrain and buildings, built on open data with MapLibre GL JS." />
+    <meta property="og:title" content="ישראל בתלת־ממד · Israel in 3D" />
+    <meta property="og:description" content="3D terrain and buildings of Israel on open data." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 26 12 8l6 10 4-6 8 14z' fill='%23b9564f'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <div id="map"></div>
+
+    <button id="panel-toggle" type="button" data-i18n-label="panelToggle" aria-expanded="true" aria-controls="panel">☰</button>
+
+    <aside id="panel">
+      <header>
+        <div>
+          <h1 data-i18n="title"></h1>
+          <p class="subtitle" data-i18n="subtitle"></p>
+        </div>
+        <button id="lang" type="button" class="ghost" data-i18n="toggleLang"></button>
+      </header>
+
+      <section>
+        <h2 data-i18n="flyTo"></h2>
+        <div id="presets" class="chips"></div>
+      </section>
+
+      <section>
+        <label class="row" for="exaggeration">
+          <span data-i18n="exaggeration"></span>
+          <output id="exaggeration-value"></output>
+        </label>
+        <input id="exaggeration" type="range" min="1" max="3" step="0.1" />
+        <label class="check"><input id="toggle-buildings" type="checkbox" checked /> <span data-i18n="buildings"></span></label>
+        <label class="check"><input id="toggle-labels" type="checkbox" checked /> <span data-i18n="labels"></span></label>
+      </section>
+
+      <section id="legend">
+        <h2 data-i18n="legendTitle"></h2>
+        <div id="legend-ramp"></div>
+        <div id="legend-ticks"></div>
+        <div class="swatch-row"><span id="legend-unknown" class="swatch"></span><span data-i18n="legendUnknown"></span></div>
+        <p class="hint" data-i18n="zoomHint"></p>
+      </section>
+    </aside>
+
+    <div id="readout" dir="ltr"></div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
