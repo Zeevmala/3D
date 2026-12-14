@@ -26,6 +26,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
 import rasterio
 from PIL import Image
 from rasterio.transform import from_bounds
@@ -38,6 +39,12 @@ MAX_ZOOM = 12  # 512 px tiles at z12 are ~16 m/px at this latitude
 MIN_ZOOM = 5
 QUANT = 0.25  # metres; coarser steps compress much better and are below the DEM's real accuracy
 SRTM_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
+# SRTM is a radar surface model: at the coast it carries isolated artefacts (about 105 m at Tel Aviv
+# port, 46 m near Palmachim) that land in the survey DEM's NaN gaps. Despike only at MAX_ZOOM
+# (~38 m/px native), where real relief never departs this far from a 5x5 median; at low zooms it does.
+DESPIKE_WINDOW = 5
+DESPIKE_THRESHOLD_M = 20.0
+DESPIKE_PASSES = 2
 R = 6378137.0
 
 # name: (west, south, east, north, SRTM threshold below which a NaN survey cell is lake surface)
@@ -68,8 +75,20 @@ def lonlat_grids(z: int, x: int, y: int) -> tuple[np.ndarray, np.ndarray]:
     return np.meshgrid(lon, lat)
 
 
+def despike(elev: np.ndarray, window: int = DESPIKE_WINDOW, threshold: float = DESPIKE_THRESHOLD_M,
+            passes: int = DESPIKE_PASSES) -> np.ndarray:
+    """Replace cells that differ from their window x window median by more than `threshold` metres
+    with that median. Repeated `passes` times so a spike two or three cells wide is also removed."""
+    r = window // 2
+    out = elev.astype(np.float32, copy=True)
+    for _ in range(passes):
+        med = np.median(sliding_window_view(np.pad(out, r, mode="edge"), (window, window)), axis=(2, 3))
+        out = np.where(np.abs(out - med) > threshold, med, out).astype(np.float32)
+    return out
+
+
 def fetch_srtm(z: int, x: int, y: int) -> np.ndarray:
-    """AWS Terrarium tile (256 px) decoded to metres and upsampled to TILE px."""
+    """AWS Terrarium tile (256 px) decoded to metres, despiked at MAX_ZOOM, and upsampled to TILE px."""
     cache = os.path.join(WORK_DIR, "srtm", f"{z}_{x}_{y}.png")
     if not os.path.exists(cache):
         os.makedirs(os.path.dirname(cache), exist_ok=True)
@@ -79,6 +98,8 @@ def fetch_srtm(z: int, x: int, y: int) -> np.ndarray:
             f.write(data)
     rgb = np.asarray(Image.open(cache).convert("RGB"), dtype=np.float32)
     elev = rgb[..., 0] * 256 + rgb[..., 1] + rgb[..., 2] / 256 - 32768
+    if z >= MAX_ZOOM:
+        elev = despike(elev)
     return np.asarray(Image.fromarray(elev).resize((TILE, TILE), Image.BILINEAR))
 
 
