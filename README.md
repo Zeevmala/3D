@@ -103,9 +103,22 @@ reason the wide surround exists.
 The reasoning, sources and the state of the art behind this are in [docs/research.md](docs/research.md)
 (written before the move to own data; its description of the POC is of the first version).
 
+### Optional aerial imagery (Ofek)
+
+The Ofek service URL carries an access key, so it is never committed. Put it in `.env.local` as
+`VITE_OFEK_WMTS_URL=https://maps.ofekonline.com/mapservice/<key>/service` for local work, or in the
+repository secret `OFEK_WMTS_URL` for the Pages build. Without it the toggle is hidden and nothing is requested.
+A static site cannot keep the key private: once the secret is set, the key ships in the public JavaScript.
+Keeping it private needs a small proxy (for example a Cloudflare Worker) that holds the key.
+
+Tiles come from the `webmercator` matrix set (EPSG:3857, 256 px PNG). Its matrix ids are zero-padded
+(`00`-`21`), which a `{z}` template cannot produce, so `src/ofek.ts` registers an `ofek://` protocol that
+builds the KVP GetTile request.
+
 ## Data and licences
 
 - Elevation: Survey of Israel 5 m contour layer, as the 10 m DEM published by [omap.org.il](https://omap.org.il) (attribution requested); SRTM via [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) outside the survey area.
 - Vector data: [Overture Maps](https://overturemaps.org) release 2026-11-18.0, which includes © OpenStreetMap contributors (ODbL), Microsoft ML Buildings (CDLA-Permissive-2.0) and ESA WorldCover (CC BY 4.0).
+- Aerial imagery (optional): Ofek WMTS mosaic `arzi2025_2026`. Off unless the build gets the service URL; see below. Its capabilities list no fees or access constraints but give no licence or attribution terms, so public use still needs Ofek's confirmation.
 - Font: Rubik, SIL Open Font License (`public/fonts/OFL.txt`).
 - Code: MIT.

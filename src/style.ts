@@ -8,6 +8,7 @@ import {
   TERRAIN_MINZOOM,
   TERRAIN_TILE_SIZE,
 } from './config';
+import { OFEK_ENABLED, OFEK_SOURCE_ID, ofekLayer, ofekSource } from './ofek';
 
 const FONT = ['Rubik Regular'];
 const FONT_BOLD = ['Rubik SemiBold'];
@@ -89,6 +90,8 @@ export function buildStyle(): StyleSpecification {
       roads: { type: 'vector', url: `pmtiles://${DATA_BASE}roads.pmtiles` },
       places: { type: 'vector', url: `pmtiles://${DATA_BASE}places.pmtiles` },
       buildings: { type: 'vector', url: `pmtiles://${DATA_BASE}buildings.pmtiles` },
+      // Optional aerial photography; absent unless the build was given the service URL.
+      ...(OFEK_ENABLED ? { [OFEK_SOURCE_ID]: ofekSource() } : {}),
     },
     terrain: { source: 'dem-terrain', exaggeration: DEFAULT_EXAGGERATION },
     sky: {
@@ -159,6 +162,8 @@ export function buildStyle(): StyleSpecification {
           'hillshade-illumination-anchor': 'map',
         },
       },
+      // Hidden until the imagery toggle; it covers everything below it, so it sits just above the relief.
+      ...(OFEK_ENABLED ? [ofekLayer()] : []),
       // Dry wadis, pools and stream centre-lines are already removed in the pipeline.
       { id: 'water', type: 'fill', source: 'water', 'source-layer': 'water', paint: { 'fill-color': '#9cc7de' } },
       {
