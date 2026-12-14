@@ -1,0 +1,10 @@
+# Ofek imagery proxy. Deploy with `npx wrangler deploy` from this folder.
+# The Ofek service URL (it contains the access key) is a secret, never a var:
+#   npx wrangler secret put OFEK_WMTS_URL
+name = "ofek-proxy"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Pages site plus Vite dev and preview. Comma-separated origins, no paths.
+ALLOWED_ORIGINS = "https://zeevmala.github.io,http://localhost:5173,http://localhost:4173"

@@ -22,8 +22,9 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
-          # Optional Ofek imagery. Unset by default. Setting it ships the key inside the public JavaScript.
-          VITE_OFEK_WMTS_URL: ${{ secrets.OFEK_WMTS_URL }}
+          # Optional Ofek imagery: the public address of the Ofek proxy Worker (a repository variable, not a secret).
+          # The Ofek key itself lives only in the Worker. Unset by default, which hides the layer.
+          VITE_OFEK_TILE_URL: ${{ vars.OFEK_TILE_URL }}
       # Map data lives on the orphan `data` branch (built by pipeline/), not in main.
       - uses: actions/checkout@v4
         with:

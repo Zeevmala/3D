@@ -4,3 +4,5 @@ dist
 public/data
 data-work
 __pycache__
+workers/*/.dev.vars
+workers/*/.wrangler

@@ -105,20 +105,33 @@ The reasoning, sources and the state of the art behind this are in [docs/researc
 
 ### Optional aerial imagery (Ofek)
 
-The Ofek service URL carries an access key, so it is never committed. Put it in `.env.local` as
-`VITE_OFEK_WMTS_URL=https://maps.ofekonline.com/mapservice/<key>/service` for local work, or in the
-repository secret `OFEK_WMTS_URL` for the Pages build. Without it the toggle is hidden and nothing is requested.
-A static site cannot keep the key private: once the secret is set, the key ships in the public JavaScript.
-Keeping it private needs a small proxy (for example a Cloudflare Worker) that holds the key.
+The Ofek service URL carries an access key, so it never reaches the browser or the repository. A small
+Cloudflare Worker in `workers/ofek-proxy/` holds it as a secret and answers plain tile requests
+(`<proxy>/<layer>/<z>/<x>/<y>.png`), turning each into a WMTS GetTile call (the service's matrix ids are
+zero-padded, `00`-`21`, which is why a direct `{z}` template can't be used). The map build only needs the
+Worker's public address. Without it the imagery toggle is hidden and nothing is requested.
 
-Tiles come from the `webmercator` matrix set (EPSG:3857, 256 px PNG). Its matrix ids are zero-padded
-(`00`-`21`), which a `{z}` template cannot produce, so `src/ofek.ts` registers an `ofek://` protocol that
-builds the KVP GetTile request.
+The Worker serves the Web Mercator mosaics (`arzi2019`-`arzi2026`, `arzi2025_2026`), zooms 5-19, tiles over
+Israel only, and only to the origins listed in `ALLOWED_ORIGINS` in `wrangler.toml`. Tiles are cached at
+Cloudflare's edge for a week. The Workers free plan covers 100,000 requests a day.
+
+Set it up once (needs a free Cloudflare account and Node 18+):
+
+1. `cd workers/ofek-proxy`
+2. `npx wrangler login` (opens the browser to sign in to Cloudflare)
+3. `npx wrangler secret put OFEK_WMTS_URL` and paste `https://maps.ofekonline.com/mapservice/<key>/service` when asked
+4. `npx wrangler deploy`, and note the address it prints, such as `https://ofek-proxy.<account>.workers.dev`
+5. In GitHub: Settings > Secrets and variables > Actions > Variables > New repository variable,
+   name `OFEK_TILE_URL`, value the address from step 4. It is public, so it is a variable, not a secret.
+6. Run the Pages workflow (or push to `main`) to rebuild with the layer.
+
+For local work, put `OFEK_WMTS_URL=...` in `workers/ofek-proxy/.dev.vars` (git-ignored), run `npx wrangler dev`
+in that folder, and put `VITE_OFEK_TILE_URL=http://localhost:8787` in `.env.local`.
 
 ## Data and licences
 
 - Elevation: Survey of Israel 5 m contour layer, as the 10 m DEM published by [omap.org.il](https://omap.org.il) (attribution requested); SRTM via [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) outside the survey area.
 - Vector data: [Overture Maps](https://overturemaps.org) release 2026-11-18.0, which includes © OpenStreetMap contributors (ODbL), Microsoft ML Buildings (CDLA-Permissive-2.0) and ESA WorldCover (CC BY 4.0).
-- Aerial imagery (optional): Ofek WMTS mosaic `arzi2025_2026`. Off unless the build gets the service URL; see below. Its capabilities list no fees or access constraints but give no licence or attribution terms, so public use still needs Ofek's confirmation.
+- Aerial imagery (optional): Ofek WMTS mosaic `arzi2025_2026`. Off unless the build gets the proxy address; see "Optional aerial imagery (Ofek)" above. Its capabilities list no fees or access constraints but give no licence or attribution terms, so public use still needs Ofek's confirmation.
 - Font: Rubik, SIL Open Font License (`public/fonts/OFL.txt`).
 - Code: MIT.

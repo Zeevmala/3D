@@ -6,7 +6,6 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { Protocol } from 'pmtiles';
 import { COUNTRY_BOUNDS, MAX_BOUNDS } from './config';
 import { applyLang, getLang } from './i18n';
-import { registerOfekProtocol } from './ofek';
 import { buildStyle } from './style';
 import { initUi } from './ui';
 
@@ -14,7 +13,6 @@ function main(): void {
   applyLang();
   setWorkerUrl(workerUrl);
   addProtocol('pmtiles', new Protocol().tile);
-  registerOfekProtocol();
 
   // Keep the country clear of the control panel, which sits at the inline-start edge on wide screens.
   const panelPad = innerWidth > 640 ? 320 : 30;

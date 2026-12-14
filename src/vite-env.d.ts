@@ -1,8 +1,8 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  /** Ofek WMTS service URL (https://maps.ofekonline.com/mapservice/<key>/service). Build-time only; never commit it. */
-  readonly VITE_OFEK_WMTS_URL?: string;
+  /** Public address of the Ofek proxy Worker (workers/ofek-proxy), e.g. https://ofek-proxy.<account>.workers.dev. Not a secret. */
+  readonly VITE_OFEK_TILE_URL?: string;
 }
 
 interface ImportMeta {
