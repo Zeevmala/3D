@@ -1,6 +1,7 @@
 import { Popup, type Map as MlMap, type MapGeoJSONFeature } from 'maplibre-gl';
 import { COUNTRY_BOUNDS, DEFAULT_BUILDING_HEIGHT_M, DEFAULT_EXAGGERATION, METRES_PER_FLOOR, PRESETS } from './config';
 import { applyLang, getLang, setLang, t } from './i18n';
+import { LAYERS_UNDER_IMAGERY, OFEK_ENABLED, OFEK_LAYER_ID } from './ofek';
 import { BUILDING_LAYERS, HEIGHT_RAMP, LABEL_LAYERS, QUERYABLE_BUILDING_LAYERS, UNKNOWN_HEIGHT_COLOR } from './style';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -96,9 +97,23 @@ export function initUi(map: MlMap): void {
     map.setTerrain({ source: 'dem-terrain', exaggeration });
   });
 
-  $<HTMLInputElement>('toggle-buildings').addEventListener('change', (e) =>
-    setVisibility(map, BUILDING_LAYERS, (e.target as HTMLInputElement).checked),
-  );
+  const buildingsBox = $<HTMLInputElement>('toggle-buildings');
+  const imageryBox = $<HTMLInputElement>('toggle-imagery');
+  buildingsBox.addEventListener('change', () => {
+    setVisibility(map, BUILDING_LAYERS, buildingsBox.checked);
+    // Flat footprints stay under the photography even when buildings are on.
+    if (imageryBox.checked) setVisibility(map, ['buildings-flat'], false);
+  });
+
+  if (OFEK_ENABLED) {
+    $('imagery-row').hidden = false;
+    imageryBox.addEventListener('change', () => {
+      const on = imageryBox.checked;
+      setVisibility(map, [OFEK_LAYER_ID], on);
+      setVisibility(map, LAYERS_UNDER_IMAGERY.filter((id) => id !== 'buildings-flat'), !on);
+      setVisibility(map, ['buildings-flat'], !on && buildingsBox.checked);
+    });
+  }
   $<HTMLInputElement>('toggle-labels').addEventListener('change', (e) =>
     setVisibility(map, LABEL_LAYERS, (e.target as HTMLInputElement).checked),
   );

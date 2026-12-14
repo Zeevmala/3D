@@ -8,6 +8,7 @@ const STRINGS = {
   exaggeration: { he: 'הגזמת גובה', en: 'Vertical exaggeration' },
   buildings: { he: 'מבנים', en: 'Buildings' },
   labels: { he: 'שמות יישובים', en: 'Place names' },
+  imagery: { he: 'צילום אוויר (אופק)', en: 'Aerial imagery (Ofek)' },
   legendTitle: { he: 'גובה מבנה (מ׳)', en: 'Building height (m)' },
   legendUnknown: { he: 'גובה לא ידוע (ברירת מחדל 9 מ׳)', en: 'Height unknown (9 m default)' },
   zoomHint: { he: 'מבנים בתלת־ממד מוצגים מזום 14', en: '3D buildings appear from zoom 14' },
