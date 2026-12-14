@@ -1,7 +1,7 @@
 # 3D — a 3D map of Israel (POC)
 
 Terrain and extruded buildings for the whole country, rendered in the browser from open data.
-No backend, no API keys, no tiles of our own: a static site that reads public cloud-hosted tiles.
+A static site: no backend, no API keys, and no third-party tile service at runtime.
 
 ![Tel Aviv](docs/tel-aviv.png)
 ![Dead Sea from above Masada](docs/dead-sea.png)
@@ -10,71 +10,102 @@ No backend, no API keys, no tiles of our own: a static site that reads public cl
 
 ```bash
 npm install
+npm run data:pull  # fetches the built map data (the `data` branch) into public/data
 npm run dev        # http://localhost:5173
 npm run build      # typecheck + static build in dist/
 ```
 
-Pushing to `main` deploys `dist/` to GitHub Pages via `.github/workflows/pages.yml`
-(enable once under Settings → Pages → Source: GitHub Actions).
+Pushing to `main` deploys to GitHub Pages via `.github/workflows/pages.yml`, which builds the app and
+adds the `data` branch under `data/` (enable once under Settings → Pages → Source: GitHub Actions).
 
-The URL hash is `#zoom/lat/lng/bearing/pitch`, so any view is a shareable link. `?lang=en` switches the UI to English.
+The URL hash is `#zoom/lat/lng/bearing/pitch`, so any view is a shareable link. Map labels are
+English only; `?lang=he` switches the interface (not the map) to Hebrew.
 
 ## Architecture
 
 | Concern | Choice | Why |
 |---|---|---|
-| Engine | MapLibre GL JS 6.x | Open source, native terrain + `fill-extrusion`, built-in RTL text and local font files. Enough for 2.5D; see the roadmap for where it stops being enough. |
-| Terrain | AWS Terrain Tiles, Terrarium PNG (SRTM ~30 m) | Keyless, CORS-enabled, decodes below-sea-level terrain. Capped at z12, the DEM's native resolution. |
-| Buildings, water, land cover, roads, place names | Overture Maps planet PMTiles, read by HTTP range request | Zero hosting for a POC. |
-| Labels | Rubik via the style's `font-faces` | Hebrew, Arabic and Latin from three small local font files; no glyph server. |
-| Build/hosting | Vite + TypeScript, GitHub Pages | Static. |
+| Engine | MapLibre GL JS 6.x | Open source, native terrain + `fill-extrusion`. Enough for 2.5D; see the roadmap for where it stops being enough. |
+| Terrain | Own Terrarium tiles from the Survey of Israel 5 m contour layer (10 m DEM by omap.org.il) | Current and far more detailed than 30 m SRTM, which is used only outside the survey area. |
+| Buildings, water, land cover, roads, places | Own PMTiles cut from a pinned Overture Maps release | No dependency on someone else's tile hosting; only the attributes the map uses. |
+| Labels | English names only; Rubik via the style's `font-faces` | No glyph server. A feature without an English name is not labelled. |
+| Build/hosting | Vite + TypeScript, GitHub Pages; data on an orphan `data` branch | Keeps ~350 MB of binaries out of `main`'s history. |
 
 ```
-src/
-  main.ts      map bootstrap, protocols, controls
-  style.ts     the MapLibre style: sources, layers, height and colour expressions
-  dem.ts       custom tile protocol that flattens open-sea bathymetry
-  overture.ts  resolves the newest Overture release at runtime
-  ui.ts        panel, presets, legend, popup, elevation readout
-  i18n.ts      Hebrew/English strings
-  config.ts    endpoints, constants, fly-to presets
+src/         the web app (style.ts is the map style; config.ts holds extents and presets)
+pipeline/    builds the data
+  01_overture_extract.py   bbox extract from Overture GeoParquet on S3 -> slim GeoJSONSeq
+  02_dem_tiles.py          Survey of Israel DEM (+ SRTM surround) -> Terrarium z/x/y tiles
+  03_build_tiles.sh        tippecanoe -> land_cover, water, roads, places, buildings .pmtiles
+scripts/     pull-data.mjs for local development
 ```
 
-### Two things that are not obvious
+### Rebuilding the data
 
-**The sea mask is geographic, not by elevation.** The DEM includes sea-floor bathymetry, so with 3D
-terrain on, the Mediterranean renders as a basin hundreds of metres deep. Clamping "everything below
-0 m" would also flatten the Dead Sea (about -430 m) and the Kinneret (about -210 m). `dem.ts`
-rewrites tiles in the browser and zeroes negative cells only west of 35.25°E or north of 33.35°N.
+Needs Python 3.11+, [tippecanoe](https://github.com/felt/tippecanoe) ≥ 2.17 and the DEM GeoTIFF
+from [omap.org.il/help#dem](https://omap.org.il/help#dem). On Windows run it under WSL (tippecanoe has no Windows build).
 
-**Heights only exist at zoom 14.** Overture's tiles drop `height`/`num_floors` below z14, so
-buildings are flat footprints from z11.5 and extruded from z14.
+```bash
+pip install -r pipeline/requirements.txt
+python pipeline/01_overture_extract.py                       # ~2 min, 3.25 M buildings
+python pipeline/02_dem_tiles.py israel-dem-10m-itm.tif       # ~5 min
+pipeline/03_build_tiles.sh                                   # ~3 min
+```
+
+Output goes to `public/data/`; commit it to the `data` branch to publish. The Overture release is
+pinned in `pipeline/config.py`. Overture removes releases from S3 after about two months, so a
+rebuild later means bumping the pin, which is a deliberate act rather than a silent runtime change.
+
+### Things that are not obvious
+
+**One archive per layer.** Layers have different maximum zooms (land cover 9, water and places 12,
+roads and buildings 14). The renderer overzooms a source past its own maximum, but a layer merged
+into a deeper archive just disappears from the deeper tiles, so they are kept apart.
+
+**Two resolutions of terrain.** Zoom 9-12 tiles cover Israel and its close surroundings; zoom 5-8
+tiles cover a much wider box so a landscape screen can show the whole country without the relief
+ending in a hard edge. Outside the detailed box the renderer asks for deeper tiles, gets a 404,
+and falls back to the zoom-8 parent. Those 404s are expected.
+
+**The sea mask is geographic, not by elevation.** SRTM carries sea-floor bathymetry, and the
+Jordan Rift is legitimately below sea level (Dead Sea about -430 m, Kinneret about -210 m), so
+"everything below 0 m is sea" is wrong. `02_dem_tiles.py` flattens negative SRTM cells only
+outside a box around the rift.
+
+**Lake surfaces come from the survey, not from SRTM.** The survey DEM has no value over the
+Kinneret and the Dead Sea. They are filled flat at the lowest surveyed shore elevation, so the
+Dead Sea sits at today's level rather than the year-2000 SRTM level about 20 m higher.
+
+**The pan limit is also a zoom limit.** MapLibre keeps the viewport inside `maxBounds`, so a tight
+box around a tall, narrow country stops a wide screen from zooming out far enough. That is the
+reason the wide surround exists.
 
 ## Known limits (read before trusting the picture)
 
-- **Most building heights are a placeholder.** Roughly 1% of the ~3.2 M footprints in the country
-  carry a height or floor count (about 10% in Tel Aviv). Everything else is drawn at a flat 9 m in
-  grey; coloured buildings are the ones with real data. Closing this gap is the main work ahead.
-- **The Overture tile URL is a moving target.** Overture keeps about two releases online. The app
-  lists the bucket and picks the newest, but a schema change in a future release would still break it.
-  Fine for a POC, wrong for production: the next step is our own Israel-only PMTiles.
-- **Terrain is 30 m SRTM from 2000.** The Dead Sea surface is about 20 m lower today than the DEM says.
-- **Place names are in the local language only** (Overture's primary name); the English toggle
-  affects the UI, not map labels.
+- **Most building heights are a placeholder.** 37,299 of 3,253,443 footprints (1.1%) carry a
+  height or floor count, all from OpenStreetMap. The rest are drawn at a flat 9 m in grey; coloured
+  buildings are the ones with real data. Closing this gap is the main work ahead.
+- **The terrain is interpolated from 5 m contours**, so features under 5 m of relief are absent,
+  and tiles stop at zoom 12 (about 16 m per pixel) to stay within what GitHub Pages hosts well.
+- **Labels exist only where the source has an English name**: about 1,300 localities and 1,150
+  neighbourhoods in Israel. Places mapped only in Hebrew or Arabic are unlabelled.
+- **Building footprints are a mix** of OpenStreetMap (hand-drawn) and Microsoft ML Buildings
+  (model-derived, blockier, sometimes merged).
 - **No boundaries are drawn.** The extent is a plain bounding box.
 
 ## Roadmap
 
-1. **Own the data**: Israel-only PMTiles with a fused `height`, `height_source`, `height_error` per building.
+1. ~~Own the data~~: done for geometry. Next: a fused `height`, `height_source`, `height_error` per building.
 2. **Measured heights where they exist**: Tel Aviv-Yafo municipal buildings layer.
 3. **Predicted heights elsewhere**: a regressor trained on the measured ones, with spatial cross-validation.
 4. **Real 3D**: 3D Tiles meshes (and later Gaussian splats) through a Three.js custom layer.
 
-The reasoning, sources and the state of the art behind this are in [docs/research.md](docs/research.md).
+The reasoning, sources and the state of the art behind this are in [docs/research.md](docs/research.md)
+(written before the move to own data; its description of the POC is of the first version).
 
 ## Data and licences
 
-- Terrain: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen/AWS; SRTM, GEBCO and others).
-- Vector data: [Overture Maps](https://overturemaps.org), which includes © OpenStreetMap contributors (ODbL), Microsoft ML Buildings and ESA WorldCover.
+- Elevation: Survey of Israel 5 m contour layer, as the 10 m DEM published by [omap.org.il](https://omap.org.il) (attribution requested); SRTM via [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) outside the survey area.
+- Vector data: [Overture Maps](https://overturemaps.org) release 2026-11-18.0, which includes © OpenStreetMap contributors (ODbL), Microsoft ML Buildings (CDLA-Permissive-2.0) and ESA WorldCover (CC BY 4.0).
 - Font: Rubik, SIL Open Font License (`public/fonts/OFL.txt`).
 - Code: MIT.

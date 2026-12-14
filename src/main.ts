@@ -5,28 +5,28 @@ import { addProtocol, AttributionControl, Map as MlMap, NavigationControl, Scale
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { Protocol } from 'pmtiles';
 import { COUNTRY_BOUNDS, MAX_BOUNDS } from './config';
-import { registerDemProtocol } from './dem';
 import { applyLang, getLang } from './i18n';
-import { resolveOvertureRelease } from './overture';
 import { buildStyle } from './style';
 import { initUi } from './ui';
 
-async function main(): Promise<void> {
+function main(): void {
   applyLang();
   setWorkerUrl(workerUrl);
-  registerDemProtocol();
   addProtocol('pmtiles', new Protocol().tile);
 
-  const release = await resolveOvertureRelease();
+  // Keep the country clear of the control panel, which sits at the inline-start edge on wide screens.
+  const panelPad = innerWidth > 640 ? 320 : 30;
+  // Extra bottom padding: the fit is computed for a top-down view, and pitch pushes the south edge off-screen.
+  const padding = { top: 30, bottom: 110, left: getLang() === 'he' ? 30 : panelPad, right: getLang() === 'he' ? panelPad : 30 };
 
   const map = new MlMap({
     container: 'map',
-    style: buildStyle(release),
-    bounds: COUNTRY_BOUNDS,
-    fitBoundsOptions: { padding: 30 },
+    style: buildStyle(),
+    center: [35.05, 31.4],
+    zoom: 6.8,
     pitch: 35,
     maxPitch: 80,
-    minZoom: 5.5,
+    minZoom: 5,
     maxZoom: 18.5,
     maxBounds: MAX_BOUNDS,
     hash: true,
@@ -39,6 +39,9 @@ async function main(): Promise<void> {
   map.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left');
   map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
 
+  // A shared link (URL hash) wins; otherwise frame the whole country.
+  if (!location.hash) map.fitBounds(COUNTRY_BOUNDS, { padding, pitch: 35, duration: 0 });
+
   map.on('error', (e) => console.error('map error:', e.error?.message ?? e));
   map.once('load', () => initUi(map));
 
@@ -46,4 +49,4 @@ async function main(): Promise<void> {
   (window as unknown as { map: MlMap }).map = map;
 }
 
-void main();
+main();

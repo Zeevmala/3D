@@ -1,21 +1,25 @@
 import type { LngLatBoundsLike } from 'maplibre-gl';
 
-/** Mapzen/AWS Terrain Tiles, Terrarium encoding (SRTM ~30 m over Israel, GEBCO bathymetry offshore). */
-export const DEM_UPSTREAM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium';
-/** Native resolution of the DEM is reached around z12; deeper tiles are only upsampled. */
-export const DEM_MAXZOOM = 12;
-
-/** Overture Maps hosted PMTiles. Only the newest ~2 releases are kept, so the release is resolved at runtime. */
-export const OVERTURE_TILES_BUCKET = 'https://overturemaps-extras-us-west-2.s3.amazonaws.com';
-export const OVERTURE_FALLBACK_RELEASE = '2026-11-18.0';
+/**
+ * All map data is built by `pipeline/` and served from `data/` next to the app:
+ *   terrain/{z}/{x}/{y}.webp  Terrarium DEM, 512 px (Survey of Israel contours; SRTM outside the survey area).
+ *                             z9-12 cover Israel and its close surroundings, z5-8 a wider region.
+ *   land_cover.pmtiles, water.pmtiles, roads.pmtiles, places.pmtiles (English names)
+ *   buildings.pmtiles         building, building_part, z13-14
+ */
+export const DATA_BASE = new URL('data/', document.baseURI).href;
+export const TERRAIN_TILE_SIZE = 512;
+export const TERRAIN_MINZOOM = 5;
+export const TERRAIN_MAXZOOM = 12;
 
 export const DEFAULT_EXAGGERATION = 1.5;
 /** Height used when a footprint has neither `height` nor `num_floors` (the large majority in Israel). */
 export const DEFAULT_BUILDING_HEIGHT_M = 9;
 export const METRES_PER_FLOOR = 3.2;
 
-export const COUNTRY_BOUNDS: LngLatBoundsLike = [[34.15, 29.4], [35.95, 33.4]];
-export const MAX_BOUNDS: LngLatBoundsLike = [[30.5, 26.5], [39.5, 36.0]];
+export const COUNTRY_BOUNDS: LngLatBoundsLike = [[34.2, 29.45], [35.9, 33.35]];
+/** Extent of the low-zoom surround (pipeline WIDE_BBOX); panning stops here. */
+export const MAX_BOUNDS: LngLatBoundsLike = [[29.5, 26.8], [40.6, 35.8]];
 
 export interface Preset {
   id: string;

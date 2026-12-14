@@ -19,7 +19,7 @@ function buildingPopupHtml(f: MapGeoJSONFeature): string {
   const floors = p.num_floors != null ? Number(p.num_floors) : null;
   const shown = height ?? (floors != null ? floors * METRES_PER_FLOOR : DEFAULT_BUILDING_HEIGHT_M);
   const source = height != null ? t('measured') : floors != null ? t('fromFloors') : t('assumed');
-  const name = typeof p['@name'] === 'string' ? p['@name'] : t('building');
+  const name = typeof p.name === 'string' ? p.name : t('building');
   const rows = [
     `<dt>${t('height')}</dt><dd>${shown.toFixed(1)} ${t('metres')}</dd>`,
     floors != null ? `<dt>${t('floors')}</dt><dd>${floors}</dd>` : '',
@@ -38,7 +38,9 @@ function renderPresets(map: MlMap): void {
     b.addEventListener('click', onClick);
     box.append(b);
   };
-  add(t('country'), () => map.fitBounds(COUNTRY_BOUNDS, { pitch: 45, bearing: 0, padding: 30, duration: 2500 }));
+  const panelPad = innerWidth > 640 ? 320 : 30;
+  const padding = { top: 30, bottom: 110, left: getLang() === 'he' ? 30 : panelPad, right: getLang() === 'he' ? panelPad : 30 };
+  add(t('country'), () => map.fitBounds(COUNTRY_BOUNDS, { pitch: 35, bearing: 0, padding, duration: 2500 }));
   for (const p of PRESETS) {
     add(p[getLang()], () =>
       map.flyTo({ center: p.center, zoom: p.zoom, pitch: p.pitch, bearing: p.bearing, duration: 4500, essential: true }),

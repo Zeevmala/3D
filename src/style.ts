@@ -1,7 +1,13 @@
 import type { ExpressionSpecification, StyleSpecification } from 'maplibre-gl';
-import { DEFAULT_BUILDING_HEIGHT_M, DEFAULT_EXAGGERATION, DEM_MAXZOOM, METRES_PER_FLOOR } from './config';
-import { DEM_PROTOCOL } from './dem';
-import { overtureSourceUrl } from './overture';
+import {
+  DATA_BASE,
+  DEFAULT_BUILDING_HEIGHT_M,
+  DEFAULT_EXAGGERATION,
+  METRES_PER_FLOOR,
+  TERRAIN_MAXZOOM,
+  TERRAIN_MINZOOM,
+  TERRAIN_TILE_SIZE,
+} from './config';
 
 const FONT = ['Rubik Regular'];
 const FONT_BOLD = ['Rubik SemiBold'];
@@ -42,29 +48,28 @@ const buildingColor: ExpressionSpecification = [
   UNKNOWN_HEIGHT_COLOR,
 ];
 
-const notUnderground: ExpressionSpecification = ['!=', ['get', 'is_underground'], true];
-
 function fontUrl(file: string): string {
   return new URL(`fonts/${file}`, document.baseURI).href;
 }
 
+/** Map labels are English only, so the map needs Latin glyphs only (Latin Extended covers transliterations such as "Al Yamānīyah"). */
 function fontFaces(weight: 400 | 600) {
   return [
-    { url: fontUrl(`rubik-hebrew-${weight}-normal.woff2`), 'unicode-range': ['U+0590-05FF', 'U+FB1D-FB4F'] },
-    { url: fontUrl(`rubik-arabic-${weight}-normal.woff2`), 'unicode-range': ['U+0600-06FF', 'U+0750-077F', 'U+FB50-FDFF', 'U+FE70-FEFF'] },
-    { url: fontUrl(`rubik-latin-${weight}-normal.woff2`), 'unicode-range': ['U+0000-024F', 'U+2000-206F'] },
+    { url: fontUrl(`rubik-latin-${weight}-normal.woff2`), 'unicode-range': ['U+0000-00FF', 'U+2000-206F'] },
+    { url: fontUrl(`rubik-latin-ext-${weight}-normal.woff2`), 'unicode-range': ['U+0100-024F', 'U+1E00-1EFF'] },
   ];
 }
 
-export function buildStyle(release: string): StyleSpecification {
+export function buildStyle(): StyleSpecification {
   const dem = {
     type: 'raster-dem' as const,
-    tiles: [`${DEM_PROTOCOL}://{z}/{x}/{y}`],
+    tiles: [`${DATA_BASE}terrain/{z}/{x}/{y}.webp`],
     encoding: 'terrarium' as const,
-    tileSize: 256,
-    maxzoom: DEM_MAXZOOM,
+    tileSize: TERRAIN_TILE_SIZE,
+    minzoom: TERRAIN_MINZOOM,
+    maxzoom: TERRAIN_MAXZOOM,
     attribution:
-      '<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Terrain Tiles (Mapzen/AWS): SRTM, GEBCO</a>',
+      'Elevation: Survey of Israel contours (DEM by <a href="https://omap.org.il" target="_blank" rel="noopener">omap.org.il</a>), SRTM',
   };
   const overtureAttribution =
     '<a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>';
@@ -78,10 +83,12 @@ export function buildStyle(release: string): StyleSpecification {
       // sharing one makes the hillshade resolution follow the coarser terrain mesh tiles.
       'dem-terrain': dem,
       'dem-shade': dem,
-      base: { type: 'vector', url: overtureSourceUrl(release, 'base'), attribution: overtureAttribution },
-      transportation: { type: 'vector', url: overtureSourceUrl(release, 'transportation') },
-      buildings: { type: 'vector', url: overtureSourceUrl(release, 'buildings') },
-      divisions: { type: 'vector', url: overtureSourceUrl(release, 'divisions') },
+      // One archive per layer: each has its own maximum zoom and is overzoomed past it.
+      land_cover: { type: 'vector', url: `pmtiles://${DATA_BASE}land_cover.pmtiles`, attribution: overtureAttribution },
+      water: { type: 'vector', url: `pmtiles://${DATA_BASE}water.pmtiles` },
+      roads: { type: 'vector', url: `pmtiles://${DATA_BASE}roads.pmtiles` },
+      places: { type: 'vector', url: `pmtiles://${DATA_BASE}places.pmtiles` },
+      buildings: { type: 'vector', url: `pmtiles://${DATA_BASE}buildings.pmtiles` },
     },
     terrain: { source: 'dem-terrain', exaggeration: DEFAULT_EXAGGERATION },
     sky: {
@@ -120,7 +127,7 @@ export function buildStyle(release: string): StyleSpecification {
       {
         id: 'land-cover',
         type: 'fill',
-        source: 'base',
+        source: 'land_cover',
         'source-layer': 'land_cover',
         paint: {
           'fill-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.5, 13, 0.3],
@@ -152,46 +159,34 @@ export function buildStyle(release: string): StyleSpecification {
           'hillshade-illumination-anchor': 'map',
         },
       },
-      {
-        id: 'water',
-        type: 'fill',
-        source: 'base',
-        'source-layer': 'water',
-        // The layer mixes polygons with stream centre-lines (a fill layer would close those into
-        // bogus polygons) and dry wadis tagged intermittent, which are not water most of the year.
-        filter: [
-          'all',
-          ['in', ['geometry-type'], ['literal', ['Polygon', 'MultiPolygon']]],
-          ['!=', ['get', 'is_intermittent'], true],
-        ],
-        paint: { 'fill-color': '#9cc7de' },
-      },
+      // Dry wadis, pools and stream centre-lines are already removed in the pipeline.
+      { id: 'water', type: 'fill', source: 'water', 'source-layer': 'water', paint: { 'fill-color': '#9cc7de' } },
       {
         id: 'roads-minor',
         type: 'line',
-        source: 'transportation',
-        'source-layer': 'segment',
+        source: 'roads',
+        'source-layer': 'roads',
         minzoom: 12.5,
-        filter: ['all', ['==', ['get', 'subtype'], 'road'], ['in', ['get', 'class'], ['literal', ['tertiary', 'residential', 'unclassified', 'living_street', 'service', 'pedestrian']]]],
+        filter: ['all', ['==', ['get', 'kind'], 'road'], ['in', ['get', 'class'], ['literal', ['tertiary', 'residential', 'unclassified', 'living_street', 'service', 'pedestrian']]]],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': '#fbf8f1', 'line-opacity': 0.85, 'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 12.5, 0.4, 16, 5, 18, 12] },
       },
       {
         id: 'rail',
         type: 'line',
-        source: 'transportation',
-        'source-layer': 'segment',
+        source: 'roads',
+        'source-layer': 'roads',
         minzoom: 9,
-        filter: ['==', ['get', 'subtype'], 'rail'],
+        filter: ['==', ['get', 'kind'], 'rail'],
         paint: { 'line-color': '#7d7468', 'line-dasharray': [4, 3], 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.5, 15, 1.6] },
       },
       {
         id: 'roads-major',
         type: 'line',
-        source: 'transportation',
-        'source-layer': 'segment',
+        source: 'roads',
+        'source-layer': 'roads',
         minzoom: 7,
-        filter: ['all', ['==', ['get', 'subtype'], 'road'], ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary']]]],
+        filter: ['all', ['==', ['get', 'kind'], 'road'], ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary']]]],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': ['match', ['get', 'class'], 'motorway', '#e9a960', 'trunk', '#efc078', '#fffdf6'],
@@ -204,15 +199,14 @@ export function buildStyle(release: string): StyleSpecification {
         },
       },
       {
-        // Below z14 the Overture tiles drop height attributes, so buildings are drawn flat.
+        // Flat footprints for the overview; extrusion starts at z14 where every footprint is present.
         id: 'buildings-flat',
         type: 'fill',
         source: 'buildings',
         'source-layer': 'building',
-        minzoom: 11.5,
+        minzoom: 13,
         maxzoom: 14,
-        filter: notUnderground,
-        paint: { 'fill-color': '#c9bfb0', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 11.5, 0, 12.5, 0.8] },
+        paint: { 'fill-color': '#c9bfb0', 'fill-opacity': 0.8 },
       },
       {
         id: 'buildings-3d',
@@ -221,7 +215,7 @@ export function buildStyle(release: string): StyleSpecification {
         'source-layer': 'building',
         minzoom: 14,
         // A building with parts is drawn by its parts; drawing both would double the volume.
-        filter: ['all', notUnderground, ['!=', ['get', 'has_parts'], true]],
+        filter: ['!=', ['get', 'has_parts'], true],
         paint: {
           'fill-extrusion-color': buildingColor,
           'fill-extrusion-height': buildingHeight,
@@ -236,7 +230,6 @@ export function buildStyle(release: string): StyleSpecification {
         source: 'buildings',
         'source-layer': 'building_part',
         minzoom: 14,
-        filter: notUnderground,
         paint: {
           'fill-extrusion-color': buildingColor,
           'fill-extrusion-height': buildingHeight,
@@ -248,41 +241,41 @@ export function buildStyle(release: string): StyleSpecification {
       {
         id: 'label-hood',
         type: 'symbol',
-        source: 'divisions',
-        'source-layer': 'division',
+        source: 'places',
+        'source-layer': 'places',
         minzoom: 13,
         filter: ['in', ['get', 'subtype'], ['literal', ['neighborhood', 'macrohood']]],
-        layout: { 'text-field': ['get', '@name'], 'text-font': FONT, 'text-size': 12, 'text-max-width': 7, 'text-padding': 6 },
+        layout: { 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 12, 'text-max-width': 7, 'text-padding': 6 },
         paint: { 'text-color': '#5b5248', 'text-halo-color': 'rgba(255,252,245,0.9)', 'text-halo-width': 1.4 },
       },
       {
         id: 'label-town',
         type: 'symbol',
-        source: 'divisions',
-        'source-layer': 'division',
+        source: 'places',
+        'source-layer': 'places',
         minzoom: 9,
         filter: ['all', ['==', ['get', 'subtype'], 'locality'], ['!=', ['get', 'class'], 'city']],
         layout: {
-          'text-field': ['get', '@name'],
+          'text-field': ['get', 'name'],
           'text-font': FONT,
           'text-size': ['interpolate', ['linear'], ['zoom'], 9, 11, 14, 15],
           'text-max-width': 7,
-          'symbol-sort-key': ['-', 100, ['to-number', ['get', '@prominence'], 0]],
+          'symbol-sort-key': ['-', 100, ['to-number', ['get', 'prominence'], 0]],
         },
         paint: { 'text-color': '#3f3a34', 'text-halo-color': 'rgba(255,252,245,0.9)', 'text-halo-width': 1.5 },
       },
       {
         id: 'label-city',
         type: 'symbol',
-        source: 'divisions',
-        'source-layer': 'division',
+        source: 'places',
+        'source-layer': 'places',
         filter: ['all', ['==', ['get', 'subtype'], 'locality'], ['==', ['get', 'class'], 'city']],
         layout: {
-          'text-field': ['get', '@name'],
+          'text-field': ['get', 'name'],
           'text-font': FONT_BOLD,
           'text-size': ['interpolate', ['linear'], ['zoom'], 6, 12, 10, 16, 14, 20],
           'text-max-width': 7,
-          'symbol-sort-key': ['-', 100, ['to-number', ['get', '@prominence'], 0]],
+          'symbol-sort-key': ['-', 100, ['to-number', ['get', 'prominence'], 0]],
         },
         paint: { 'text-color': '#2a2622', 'text-halo-color': 'rgba(255,252,245,0.92)', 'text-halo-width': 1.8 },
       },

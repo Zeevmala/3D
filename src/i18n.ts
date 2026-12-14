@@ -26,7 +26,8 @@ const STRINGS = {
 
 export type StringKey = keyof typeof STRINGS;
 
-let current: Lang = new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'he';
+// English is the default; map labels are English in both UI languages.
+let current: Lang = new URLSearchParams(location.search).get('lang') === 'he' ? 'he' : 'en';
 
 export const getLang = (): Lang => current;
 export const t = (key: StringKey): string => STRINGS[key][current];
