@@ -1,13 +1,15 @@
-import { Popup, type Map as MlMap, type MapGeoJSONFeature } from 'maplibre-gl';
+import { Popup, type Map as MlMap, type MapGeoJSONFeature, type PointLike } from 'maplibre-gl';
+import { addBuildingsWhenNeeded } from './buildings';
 import { COUNTRY_BOUNDS, DEFAULT_BUILDING_HEIGHT_M, DEFAULT_EXAGGERATION, METRES_PER_FLOOR, PRESETS } from './config';
 import { applyLang, getLang, setLang, t } from './i18n';
 import { LAYERS_UNDER_IMAGERY, OFEK_ENABLED, OFEK_LAYER_ID } from './ofek';
-import { BUILDING_LAYERS, HEIGHT_RAMP, LABEL_LAYERS, QUERYABLE_BUILDING_LAYERS, UNKNOWN_HEIGHT_COLOR } from './style';
+import { BUILDING_LAYERS, BUILDINGS_3D_MINZOOM, HEIGHT_RAMP, LABEL_LAYERS, QUERYABLE_BUILDING_LAYERS, UNKNOWN_HEIGHT_COLOR } from './style';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
+/** Layers that are not in the style yet (buildings before z12) are skipped; they get the state when added. */
 function setVisibility(map: MlMap, layers: string[], visible: boolean): void {
-  for (const id of layers) map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
+  for (const id of layers) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
 }
 
 function escapeHtml(s: string): string {
@@ -99,11 +101,13 @@ export function initUi(map: MlMap): void {
 
   const buildingsBox = $<HTMLInputElement>('toggle-buildings');
   const imageryBox = $<HTMLInputElement>('toggle-imagery');
-  buildingsBox.addEventListener('change', () => {
+  const applyBuildingVisibility = (): void => {
     setVisibility(map, BUILDING_LAYERS, buildingsBox.checked);
     // Flat footprints stay under the photography even when buildings are on.
     if (imageryBox.checked) setVisibility(map, ['buildings-flat'], false);
-  });
+  };
+  buildingsBox.addEventListener('change', applyBuildingVisibility);
+  addBuildingsWhenNeeded(map, applyBuildingVisibility);
 
   if (OFEK_ENABLED) {
     $('imagery-row').hidden = false;
@@ -119,21 +123,41 @@ export function initUi(map: MlMap): void {
   );
 
   const readout = $('readout');
-  map.on('mousemove', (e) => {
-    // queryTerrainElevation returns the exaggerated value; divide to report true metres.
-    const raw = map.queryTerrainElevation(e.lngLat);
-    const elev = raw == null ? '' : ` · ${t('elevation')} ${Math.round(raw / exaggeration)} ${t('metres')}`;
-    readout.textContent = `${e.lngLat.lat.toFixed(5)}, ${e.lngLat.lng.toFixed(5)}${elev}`;
-  });
-  map.on('mouseout', () => (readout.textContent = ''));
+  const canvas = map.getCanvas();
+  /** Buildings under a screen point; skipped (no query at all) where none can be drawn. */
+  const buildingsAt = (point: PointLike): MapGeoJSONFeature[] =>
+    buildingsBox.checked && map.getZoom() >= BUILDINGS_3D_MINZOOM && map.getLayer(QUERYABLE_BUILDING_LAYERS[0])
+      ? map.queryRenderedFeatures(point, { layers: QUERYABLE_BUILDING_LAYERS })
+      : [];
 
-  for (const layer of QUERYABLE_BUILDING_LAYERS) {
-    map.on('click', layer, (e) => {
-      const f = e.features?.[0];
-      if (!f) return;
-      new Popup({ maxWidth: '260px' }).setLngLat(e.lngLat).setHTML(buildingPopupHtml(f)).addTo(map);
+  // One rAF-throttled handler for the readout and the pointer cursor. Per-layer mouseenter/mouseleave
+  // listeners would each run their own feature query on every mouse event (four per move for two layers).
+  let pending: { lng: number; lat: number; x: number; y: number } | null = null;
+  map.on('mousemove', (e) => {
+    const first = pending === null;
+    pending = { lng: e.lngLat.lng, lat: e.lngLat.lat, x: e.point.x, y: e.point.y };
+    if (!first) return;
+    requestAnimationFrame(() => {
+      const p = pending;
+      pending = null;
+      if (!p) return;
+      // queryTerrainElevation returns the exaggerated value; divide to report true metres.
+      const raw = map.queryTerrainElevation([p.lng, p.lat]);
+      const elev = raw == null ? '' : ` · ${t('elevation')} ${Math.round(raw / exaggeration)} ${t('metres')}`;
+      readout.textContent = `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}${elev}`;
+      canvas.style.cursor = buildingsAt([p.x, p.y]).length ? 'pointer' : '';
     });
-    map.on('mouseenter', layer, () => (map.getCanvas().style.cursor = 'pointer'));
-    map.on('mouseleave', layer, () => (map.getCanvas().style.cursor = ''));
-  }
+  });
+  map.on('mouseout', () => {
+    pending = null;
+    readout.textContent = '';
+    canvas.style.cursor = '';
+  });
+
+  // One query for both building layers, so a click on a building part opens one popup, not two.
+  map.on('click', (e) => {
+    const f = buildingsAt(e.point)[0];
+    if (!f) return;
+    new Popup({ maxWidth: '260px' }).setLngLat(e.lngLat).setHTML(buildingPopupHtml(f)).addTo(map);
+  });
 }

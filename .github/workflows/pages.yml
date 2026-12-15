@@ -25,6 +25,8 @@ jobs:
           # Optional Ofek imagery: the public address of the Ofek proxy Worker (a repository variable, not a secret).
           # The Ofek key itself lives only in the Worker. Unset by default, which hides the layer.
           VITE_OFEK_TILE_URL: ${{ vars.OFEK_TILE_URL }}
+      - run: npm test
+      - run: npm run budget
       # Map data lives on the orphan `data` branch (built by pipeline/), not in main.
       - uses: actions/checkout@v4
         with:

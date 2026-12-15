@@ -13,6 +13,8 @@ npm install
 npm run data:pull  # fetches the built map data (the `data` branch) into public/data
 npm run dev        # http://localhost:5173
 npm run build      # typecheck + static build in dist/
+npm test           # unit tests (Node 22.18+)
+npm run budget     # after a build: fails if startup code grows past budget.json
 ```
 
 Pushing to `main` deploys to GitHub Pages via `.github/workflows/pages.yml`, which builds the app and
@@ -75,6 +77,14 @@ outside a box around the rift.
 **Lake surfaces come from the survey, not from SRTM.** The survey DEM has no value over the
 Kinneret and the Dead Sea. They are filled flat at the lowest surveyed shore elevation, so the
 Dead Sea sits at today's level rather than the year-2000 SRTM level about 20 m higher.
+
+**Startup is kept small on purpose.** The buildings archive is added to the map only when the camera
+reaches zoom 12 (`src/buildings.ts`), so the national view doesn't fetch its header. The scale bar is computed
+from zoom and latitude (`src/scale.ts`) instead of MapLibre's ScaleControl, which reads the depth buffer
+back from the GPU on every move when terrain is on. Hover and click run at most one feature query per frame,
+and none below zoom 14. `npm run budget` (also in CI and the Pages build) fails if the gzip size of
+`index.html`, its scripts and styles and the MapLibre worker passes `budget.json`. New tools should load
+with `import()` so they stay outside that budget.
 
 **The pan limit is also a zoom limit.** MapLibre keeps the viewport inside `maxBounds`, so a tight
 box around a tall, narrow country stops a wide screen from zooming out far enough. That is the
