@@ -37,7 +37,10 @@ from config import CONTEXT_BBOX, OUT_DIR, WIDE_BBOX, WIDE_MAX_ZOOM, WORK_DIR
 TILE = 512
 MAX_ZOOM = 12  # 512 px tiles at z12 are ~16 m/px at this latitude
 MIN_ZOOM = 5
-QUANT = 0.25  # metres; coarser steps compress much better and are below the DEM's real accuracy
+# Metres. 1 m is well below the accuracy of a DEM interpolated from 5 m contours, and it roughly
+# halves the lossless WebP size against 0.25 m (sample of z12 tiles: 49->22, 128->61, 156->76 KB).
+# Hillshade from the 1 m surface differs by ~1/255 on average, ~5/255 at the 99th percentile.
+QUANT = 1.0
 SRTM_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
 # SRTM is a radar surface model: at the coast it carries isolated artefacts (about 105 m at Tel Aviv
 # port, 46 m near Palmachim) that land in the survey DEM's NaN gaps. Despike only at MAX_ZOOM
