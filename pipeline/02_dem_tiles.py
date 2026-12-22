@@ -10,6 +10,10 @@ Composition, per output cell:
   3. Elsewhere (neighbouring countries, open sea): SRTM from AWS Terrain Tiles, with open-sea
      bathymetry flattened to 0 m.
 
+Vertical reference: the survey DEM is taken as Israeli national orthometric heights (omap says only
+"metres above sea level"); SRTM is on the EGM96 geoid. Neither is converted, so the composite mixes
+the two; the README's "Known limits" gives the size of the step where they meet.
+
 Zoom 10-12 covers CONTEXT_BBOX; zoom 5-8 covers the wider WIDE_BBOX from SRTM. Outside the context
 box the renderer therefore falls back to the z8 parent tile when it asks for a deeper one.
 
@@ -49,6 +53,12 @@ DESPIKE_WINDOW = 5
 DESPIKE_THRESHOLD_M = 20.0
 DESPIKE_PASSES = 2
 R = 6378137.0
+# Written to tilejson.json. Metadata only: the tiles themselves carry no datum tag.
+VERTICAL_REFERENCE = (
+    f"Elevation in metres, rounded to {QUANT:g} m. Two vertical references, not converted to a common one: "
+    "inside the survey area, Survey of Israel contour heights, taken as Israeli national orthometric heights "
+    "(the source DEM says only 'metres above sea level'); elsewhere, SRTM on the EGM96 geoid."
+)
 
 # name: (west, south, east, north, SRTM threshold below which a NaN survey cell is lake surface)
 LAKES = {
@@ -205,6 +215,7 @@ def main() -> None:
         json.dump(
             {
                 "tilejson": "3.0.0", "name": "Israel terrain", "encoding": "terrarium", "tileSize": TILE,
+                "description": VERTICAL_REFERENCE,
                 "minzoom": MIN_ZOOM, "maxzoom": MAX_ZOOM, "bounds": list(WIDE_BBOX), "tiles": ["{z}/{x}/{y}.webp"],
                 "attribution": "Elevation: Survey of Israel contours (DEM by omap.org.il); SRTM via AWS Terrain Tiles outside the survey area",
             },
