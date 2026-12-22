@@ -1,4 +1,4 @@
-import type { ExpressionSpecification, StyleSpecification } from 'maplibre-gl';
+import type { ExpressionSpecification, LayerSpecification, StyleSpecification, VectorSourceSpecification } from 'maplibre-gl';
 import {
   DATA_BASE,
   DEFAULT_BUILDING_HEIGHT_M,
@@ -17,6 +17,10 @@ const FONT_BOLD = ['Rubik SemiBold'];
 export const BUILDING_LAYERS = ['buildings-flat', 'buildings-3d', 'building-parts-3d'];
 export const LABEL_LAYERS = ['label-city', 'label-town', 'label-hood'];
 export const QUERYABLE_BUILDING_LAYERS = ['buildings-3d', 'building-parts-3d'];
+/** Lowest label layer; buildings are inserted just below it. */
+export const FIRST_LABEL_LAYER = 'label-hood';
+/** Zoom at which the 3D extrusions start (the flat footprints start one level earlier). */
+export const BUILDINGS_3D_MINZOOM = 14;
 
 /** Height ramp stops shared with the legend. Sequential, light to dark, single hue family. */
 export const HEIGHT_RAMP: [number, string][] = [
@@ -89,7 +93,7 @@ export function buildStyle(): StyleSpecification {
       water: { type: 'vector', url: `pmtiles://${DATA_BASE}water.pmtiles` },
       roads: { type: 'vector', url: `pmtiles://${DATA_BASE}roads.pmtiles` },
       places: { type: 'vector', url: `pmtiles://${DATA_BASE}places.pmtiles` },
-      buildings: { type: 'vector', url: `pmtiles://${DATA_BASE}buildings.pmtiles` },
+      // buildings: added by buildings.ts once the map nears zoom 13, so the national view skips its header fetch.
       // Optional aerial photography; absent unless the build was given the service URL.
       ...(OFEK_ENABLED ? { [OFEK_SOURCE_ID]: ofekSource() } : {}),
     },
@@ -204,46 +208,6 @@ export function buildStyle(): StyleSpecification {
         },
       },
       {
-        // Flat footprints for the overview; extrusion starts at z14 where every footprint is present.
-        id: 'buildings-flat',
-        type: 'fill',
-        source: 'buildings',
-        'source-layer': 'building',
-        minzoom: 13,
-        maxzoom: 14,
-        paint: { 'fill-color': '#c9bfb0', 'fill-opacity': 0.8 },
-      },
-      {
-        id: 'buildings-3d',
-        type: 'fill-extrusion',
-        source: 'buildings',
-        'source-layer': 'building',
-        minzoom: 14,
-        // A building with parts is drawn by its parts; drawing both would double the volume.
-        filter: ['!=', ['get', 'has_parts'], true],
-        paint: {
-          'fill-extrusion-color': buildingColor,
-          'fill-extrusion-height': buildingHeight,
-          'fill-extrusion-base': buildingBase,
-          'fill-extrusion-opacity': 1,
-          'fill-extrusion-vertical-gradient': true,
-        },
-      },
-      {
-        id: 'building-parts-3d',
-        type: 'fill-extrusion',
-        source: 'buildings',
-        'source-layer': 'building_part',
-        minzoom: 14,
-        paint: {
-          'fill-extrusion-color': buildingColor,
-          'fill-extrusion-height': buildingHeight,
-          'fill-extrusion-base': buildingBase,
-          'fill-extrusion-opacity': 1,
-          'fill-extrusion-vertical-gradient': true,
-        },
-      },
-      {
         id: 'label-hood',
         type: 'symbol',
         source: 'places',
@@ -286,4 +250,54 @@ export function buildStyle(): StyleSpecification {
       },
     ],
   };
+}
+
+export function buildingsSource(): VectorSourceSpecification {
+  return { type: 'vector', url: `pmtiles://${DATA_BASE}buildings.pmtiles` };
+}
+
+/** Building layers in draw order, inserted below the labels by buildings.ts. */
+export function buildingLayers(): LayerSpecification[] {
+  return [
+    {
+      // Flat footprints for the overview; extrusion starts at z14 where every footprint is present.
+      id: 'buildings-flat',
+      type: 'fill',
+      source: 'buildings',
+      'source-layer': 'building',
+      minzoom: 13,
+      maxzoom: 14,
+      paint: { 'fill-color': '#c9bfb0', 'fill-opacity': 0.8 },
+    },
+    {
+      id: 'buildings-3d',
+      type: 'fill-extrusion',
+      source: 'buildings',
+      'source-layer': 'building',
+      minzoom: BUILDINGS_3D_MINZOOM,
+      // A building with parts is drawn by its parts; drawing both would double the volume.
+      filter: ['!=', ['get', 'has_parts'], true],
+      paint: {
+        'fill-extrusion-color': buildingColor,
+        'fill-extrusion-height': buildingHeight,
+        'fill-extrusion-base': buildingBase,
+        'fill-extrusion-opacity': 1,
+        'fill-extrusion-vertical-gradient': true,
+      },
+    },
+    {
+      id: 'building-parts-3d',
+      type: 'fill-extrusion',
+      source: 'buildings',
+      'source-layer': 'building_part',
+      minzoom: BUILDINGS_3D_MINZOOM,
+      paint: {
+        'fill-extrusion-color': buildingColor,
+        'fill-extrusion-height': buildingHeight,
+        'fill-extrusion-base': buildingBase,
+        'fill-extrusion-opacity': 1,
+        'fill-extrusion-vertical-gradient': true,
+      },
+    },
+  ];
 }

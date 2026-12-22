@@ -1,11 +1,12 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
-import { addProtocol, AttributionControl, Map as MlMap, NavigationControl, ScaleControl, setWorkerUrl } from 'maplibre-gl';
+import { addProtocol, AttributionControl, Map as MlMap, NavigationControl, setWorkerUrl } from 'maplibre-gl';
 // MapLibre 6 is ESM-only and ships its worker as a separate module; have Vite bundle it and hand over the URL.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { Protocol } from 'pmtiles';
 import { COUNTRY_BOUNDS, MAX_BOUNDS } from './config';
 import { applyLang, getLang } from './i18n';
+import { LightScaleControl } from './scale';
 import { buildStyle } from './style';
 import { initUi } from './ui';
 
@@ -36,7 +37,8 @@ function main(): void {
   // Controls sit opposite the panel: panel at inline-start, controls at inline-end.
   const controlSide = getLang() === 'he' ? 'top-left' : 'top-right';
   map.addControl(new NavigationControl({ visualizePitch: true }), controlSide);
-  map.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left');
+  // Not MapLibre's ScaleControl: with terrain on, it reads the depth buffer back from the GPU on every move.
+  map.addControl(new LightScaleControl(), 'bottom-left');
   map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
 
   // A shared link (URL hash) wins; otherwise frame the whole country.
