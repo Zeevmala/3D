@@ -1,0 +1,167 @@
+"""Unit tests for the data pipeline's own logic. No network: every input is made up here.
+
+    python -m unittest discover -s tests -p "test_*.py"
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+PIPELINE = os.path.join(os.path.dirname(__file__), "..", "pipeline")
+sys.path.insert(0, PIPELINE)
+
+
+def load(filename: str):
+    """Import a pipeline script whose name starts with a digit."""
+    spec = importlib.util.spec_from_file_location(filename.removesuffix(".py").lstrip("0123456789_"), os.path.join(PIPELINE, filename))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+arcgis = load("arcgis.py")
+tlv = load("03_tlv_heights.py")
+trails = load("05_marked_trails.py")
+fusion = load("06_fuse_heights.py")
+
+from shapely.geometry import box, mapping, shape  # noqa: E402
+
+
+def square(x0: float, y0: float, size: float, clockwise: bool) -> list[list[float]]:
+    ring = [[x0, y0], [x0 + size, y0], [x0 + size, y0 + size], [x0, y0 + size], [x0, y0]]  # counter-clockwise
+    return ring[::-1] if clockwise else ring
+
+
+class EsriPolygons(unittest.TestCase):
+    def test_clockwise_ring_is_an_exterior_and_counter_clockwise_a_hole(self):
+        geom = shape(arcgis.esri_polygon_to_geojson([square(0, 0, 10, True), square(4, 4, 2, False)]))
+        self.assertEqual(geom.geom_type, "Polygon")
+        self.assertEqual(len(geom.interiors), 1)
+        self.assertAlmostEqual(geom.area, 100 - 4)
+        self.assertTrue(geom.exterior.is_ccw)  # RFC 7946 winding on the way out
+
+    def test_two_exteriors_make_a_multipolygon_and_the_hole_goes_to_its_own_part(self):
+        rings = [square(0, 0, 10, True), square(20, 0, 10, True), square(24, 4, 2, False)]
+        geom = shape(arcgis.esri_polygon_to_geojson(rings))
+        self.assertEqual(geom.geom_type, "MultiPolygon")
+        self.assertEqual(sorted(len(p.interiors) for p in geom.geoms), [0, 1])
+        self.assertAlmostEqual(geom.area, 200 - 4)
+
+    def test_a_service_that_ignores_winding_still_gives_a_polygon(self):
+        geom = shape(arcgis.esri_polygon_to_geojson([square(0, 0, 10, False)]))
+        self.assertAlmostEqual(geom.area, 100)
+
+    def test_degenerate_rings_give_nothing(self):
+        self.assertIsNone(arcgis.esri_polygon_to_geojson([[[0, 0], [1, 1]]]))
+        self.assertIsNone(arcgis.esri_polygon_to_geojson([]))
+
+    def test_field_names_are_matched_without_regard_to_case(self):
+        info = {"fields": [{"name": "MAX_HEIGHT"}, {"name": "Min_Height"}]}
+        self.assertEqual(arcgis.resolve_fields(info, ["max_height", "min_height"]), {"max_height": "MAX_HEIGHT", "min_height": "Min_Height"})
+        with self.assertRaises(KeyError):
+            arcgis.resolve_fields(info, ["gova"])
+
+
+class TelAvivRecords(unittest.TestCase):
+    names = {"max_height": "max_height", "min_height": "min_height"}
+
+    def feature(self, roof, base):
+        return {"properties": {"max_height": roof, "min_height": base, "_oid": 7}, "geometry": mapping(box(0, 0, 1, 1))}
+
+    def test_height_is_roof_minus_base(self):
+        out = tlv.to_feature(self.feature(121.0, 17.4), self.names)
+        self.assertEqual(out["properties"], {"oid": 7, "height": 103.6, "roof_elev": 121.0, "base_elev": 17.4})
+
+    def test_missing_or_implausible_heights_are_dropped(self):
+        self.assertIsNone(tlv.to_feature(self.feature(None, 17.4), self.names))
+        self.assertIsNone(tlv.to_feature(self.feature(18.0, 17.4), self.names))    # 0.6 m: not a building height
+        self.assertIsNone(tlv.to_feature(self.feature(900.0, 10.0), self.names))
+
+
+class Trails(unittest.TestCase):
+    def overpass(self):
+        way = lambda i: {"type": "way", "id": i, "geometry": [{"lat": 32.0, "lon": 35.0}, {"lat": 32.01, "lon": 35.01}], "tags": {}}
+        rel = lambda i, tags, ways: {"type": "relation", "id": i, "tags": {"type": "route", **tags},
+                                     "members": [{"type": "way", "ref": w, "role": ""} for w in ways]}
+        return {"elements": [
+            rel(1, {"route": "hiking", "network": "nwn", "colour": "orange", "name": "Israel National Trail"}, [10, 11]),
+            rel(2, {"route": "hiking", "network": "lwn", "osmc:symbol": "green:white:green_stripe"}, [11]),
+            rel(3, {"route": "mtb", "network": "lcn", "colour": "#00F"}, [12]),
+            rel(4, {"route": "road", "network": "nat"}, [13]),
+            way(10), way(11), way(12), way(13),
+        ]}
+
+    def test_colour_comes_from_the_relation(self):
+        self.assertEqual(trails.route_colour({"osmc:symbol": "red:white:red_stripe", "colour": "blue"}), "#d7262b")
+        self.assertEqual(trails.route_colour({"colour": "#0af"}), "#00aaff")
+        self.assertIsNone(trails.route_colour({"osmc:symbol": "sparkly:white"}))
+
+    def test_one_feature_per_way_and_mark(self):
+        feats = list(trails.trail_features(self.overpass()))
+        self.assertEqual(len(feats), 4)  # way 10: one mark; way 11: two; way 12: one; way 13 is a road route
+        shared = [f for f in feats if f["properties"].get("colour") in ("#f08a00", "#1e9a3d") and f["properties"]["offset"] != 0]
+        self.assertEqual(sorted(f["properties"]["offset"] for f in shared), [-0.5, 0.5])
+        national = next(f for f in feats if f["properties"]["offset"] == 0 and f["properties"].get("colour") == "#f08a00")
+        self.assertEqual(national["tippecanoe"], {"minzoom": 8})
+        self.assertTrue(national["properties"]["major"])
+        self.assertEqual(national["properties"]["name"], "Israel National Trail")
+        bike = next(f for f in feats if f["properties"]["kind"] == "bike")
+        self.assertEqual(bike["properties"]["colour"], "#0000ff")
+        self.assertEqual(bike["tippecanoe"], {"minzoom": 10})
+        self.assertEqual(bike["geometry"]["coordinates"][0], [35.0, 32.0])  # lon, lat
+
+
+class Fusion(unittest.TestCase):
+    def test_the_ladder_decides_and_the_winner_is_recorded(self):
+        import config
+        first = config.HEIGHT_LADDER[0]
+        out = fusion.fuse({"height": 30.0, "num_floors": 5, "height_source": "OpenStreetMap", "class": "apartments"}, 42.26)
+        expected = {"osm": 30.0, "osm-floors": 16.0, "tlv-513-2019": 42.3}[first]
+        self.assertEqual(out["height"], expected)
+        self.assertEqual(out["height_source"], first)
+        self.assertGreater(out["height_error"], 0)
+        self.assertEqual(out["num_floors"], 5)          # kept for the popup
+        self.assertEqual(out["class"], "apartments")
+
+    def test_measured_height_fills_a_building_with_no_osm_value(self):
+        out = fusion.fuse({"class": "residential"}, 12.34)
+        self.assertEqual((out["height"], out["height_source"], out["height_error"]), (12.3, "tlv-513-2019", 1.0))
+
+    def test_floors_become_a_height(self):
+        out = fusion.fuse({"num_floors": 10})
+        self.assertEqual((out["height"], out["height_source"]), (32.0, "osm-floors"))
+
+    def test_no_source_means_no_height_fields(self):
+        out = fusion.fuse({"height_source": "OpenStreetMap", "class": "shed"})
+        self.assertEqual(out, {"class": "shed"})
+
+    def test_a_zero_height_tag_is_not_a_height(self):
+        out = fusion.fuse({"height": 0, "num_floors": 3})
+        self.assertEqual(out["height_source"], "osm-floors")
+
+    def test_heights_move_by_overlap(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "tlv.geojsonl")
+            with open(path, "w", encoding="utf-8") as f:
+                for geom, h in ((box(0, 0, 6, 10), 20.0), (box(6, 0, 10, 10), 80.0), (box(100, 100, 101, 101), 5.0)):
+                    f.write(json.dumps({"type": "Feature", "properties": {"height": h, "base_elev": 10.0, "roof_elev": 10.0 + h},
+                                        "geometry": mapping(geom)}) + "\n")
+            index = fusion.TlvIndex(path)
+        # One footprint over two municipal buildings: it takes the one covering more of it, not a blend.
+        i, share, total = index.match(box(0, 0, 10, 10))
+        self.assertEqual(index.heights[i], 20.0)
+        self.assertAlmostEqual(share, 0.6)
+        self.assertAlmostEqual(total, 1.0)
+        # Covered less than half: no measured height.
+        self.assertIsNone(index.match(box(-8, 0, 2, 10)))
+        self.assertIsNone(index.match(box(50, 50, 51, 51)))
+        self.assertTrue(index.near(3, 3))
+        self.assertFalse(index.near(200, 3))
+
+
+if __name__ == "__main__":
+    unittest.main()

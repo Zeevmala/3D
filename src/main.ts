@@ -3,17 +3,24 @@ import './style.css';
 import { addProtocol, AttributionControl, Map as MlMap, NavigationControl, setWorkerUrl } from 'maplibre-gl';
 // MapLibre 6 is ESM-only and ships its worker as a separate module; have Vite bundle it and hand over the URL.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { Protocol } from 'pmtiles';
-import { COUNTRY_BOUNDS, MAX_BOUNDS } from './config';
+import { PMTiles, Protocol } from 'pmtiles';
+import { BASE_ARCHIVE, COUNTRY_BOUNDS, MAX_BOUNDS } from './config';
 import { applyLang, getLang } from './i18n';
 import { LightScaleControl } from './scale';
 import { buildStyle } from './style';
+import { shareTiles, type TileLoader } from './tiles';
 import { initUi } from './ui';
 
 function main(): void {
   applyLang();
   setWorkerUrl(workerUrl);
-  addProtocol('pmtiles', new Protocol().tile);
+  // metadata: an archive read by URL (buildings) brings its own credit line, written by the pipeline.
+  const protocol = new Protocol({ metadata: true });
+  // The base archive is read by three sources (style.ts); register it here so the panel can ask it which layers it holds.
+  const base = new PMTiles(BASE_ARCHIVE);
+  protocol.add(base);
+  const shared = shareTiles(protocol.tile as unknown as TileLoader, (url) => url.startsWith(`pmtiles://${BASE_ARCHIVE}/`));
+  addProtocol('pmtiles', shared as unknown as Parameters<typeof addProtocol>[1]);
 
   // Keep the country clear of the control panel, which sits at the inline-start edge on wide screens.
   const panelPad = innerWidth > 640 ? 320 : 30;
@@ -45,7 +52,7 @@ function main(): void {
   if (!location.hash) map.fitBounds(COUNTRY_BOUNDS, { padding, pitch: 35, duration: 0 });
 
   map.on('error', (e) => console.error('map error:', e.error?.message ?? e));
-  map.once('load', () => initUi(map));
+  map.once('load', () => initUi(map, base));
 
   // Exposed for debugging and automated checks.
   (window as unknown as { map: MlMap }).map = map;
