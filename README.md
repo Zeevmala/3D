@@ -26,6 +26,43 @@ adds the `data` branch under `data/` (enable once under Settings → Pages → S
 The URL hash is `#zoom/lat/lng/bearing/pitch`, so any view is a shareable link. Map labels are
 English only; `?lang=he` switches the interface (not the map) to Hebrew.
 
+## Tools
+
+Every tool is its own chunk, fetched with `import()` the first time it is used (`src/tools/`). None of
+them is in the startup budget; only the buttons are.
+
+| Tool | What it does | Where the answer comes from |
+|---|---|---|
+| Click-for-info | Click the map: ground elevation, coordinates, the building's height and its source, and the road, stream, land cover or optional-layer feature under the click. | One feature query per click, on layers that are switched on, in a 10 px box. Nothing is fetched. |
+| Search | Place names in Hebrew and English. | `public/search-index.json` (about 80 KB compressed), fetched when the box first gets focus. No geocoder, so no street addresses. |
+| Measure & profile | Click to draw a line: geodesic length; click the first point to close it: area in m², dunam and km²; an elevation profile with lowest, highest, climb and descent. | Length by Vincenty's formula on WGS84, area on the authalic sphere. Heights are read from the terrain tiles themselves (`src/tools/dem.ts`), which come from the browser's cache when the map has drawn them. |
+| Import track | A GPX or GeoJSON file is drawn on the terrain and gets the same length and profile. | Read in the browser. The file is not uploaded anywhere. |
+| Sun | A date and an hour turn the hillshade and the light on the buildings to the sun's direction. | NOAA's solar position equations, for the centre of the view, in Israel time. The map casts no shadows. |
+| Tour | The camera flies through the preset views; any touch of the map stops it. | `PRESETS` in `src/config.ts`. |
+| Share | A link to the view, a share sheet where the device has one, and an `<iframe>` snippet. | The address itself, see below. |
+| Save image | A PNG of the view with the data credits written into it. | The map's own frame. |
+
+**The address is the view.** MapLibre keeps the camera in the hash. The layer toggles and the sun time
+are kept in the query, and the address bar is rewritten as they change:
+
+```
+?layers=buildings,labels,bike   the layers that are on (left out while they are the defaults)
+&sun=2026-06-21T14:30           the sun slider's date and time, Israel wall time
+&embed=1                        hide the panels, for an iframe; the map then zooms on Ctrl + scroll or two fingers
+&lang=he                        Hebrew interface
+#14.6/32.0745/34.7895/-25/62    zoom/lat/lng/bearing/pitch
+```
+
+`year=` is reserved for the aerial photo year and is carried through unchanged; nothing sets it yet.
+Anything in the query that is not exactly what the app writes is ignored (`src/tools/viewstate.ts`).
+
+**Limits worth knowing.** The profile's heights are the terrain tiles' heights: 1 m steps, about 16 m
+between samples at zoom 12, coarser for a line long enough to cross more than 16 tiles, and two vertical
+references that are not converted (see "Things that are not obvious"). Climb and descent count only
+changes of 3 m or more, so they read lower than a GPS watch on rolling ground. A GeoJSON file in Israel
+grid coordinates is refused, not reprojected. Search finds places, neighbourhoods included, and nothing
+else.
+
 ## Architecture
 
 | Concern | Choice | Why |
@@ -46,6 +83,7 @@ pipeline/    builds the data, in this order
   05_marked_trails.py      marked hiking and cycling trails (OpenStreetMap, through Overpass)  optional
   06_fuse_heights.py       one height, height_source and height_error per building
   07_build_tiles.sh        tippecanoe -> base.pmtiles and buildings.pmtiles
+  08_search_index.py       Hebrew and English place names -> public/search-index.json (committed to main)
 scripts/     pull-data.mjs for local development
 tests/       npm test (app) and python -m unittest discover -s tests -p "test_*.py" (pipeline)
 ```
@@ -72,7 +110,12 @@ the layers it finds in `base.pmtiles`. Step 03 reads the Tel Aviv-Yafo municipal
 derived from it are published is an open decision (see the roadmap).
 
 Output goes to `public/data/`; commit it to the `data` branch to publish. The Overture release is
-pinned in `pipeline/config.py`. Overture removes releases from S3 after about two months, so a
+pinned in `pipeline/config.py`.
+
+The search index is the one build product kept in `main`: `python pipeline/08_search_index.py` (a few
+seconds; needs the pipeline's Python requirements and network access to Overture) rewrites `public/search-index.json`,
+one place per line so a rebuild reads as a diff. It is 230 KB, changes only when the Overture pin does,
+and this way it deploys together with the code that reads it. Re-run it when the pin is bumped. Overture removes releases from S3 after about two months, so a
 rebuild later means bumping the pin, which is a deliberate act rather than a silent runtime change.
 
 ### Things that are not obvious
@@ -111,11 +154,12 @@ sources meet is under "Known limits".
 **Startup is kept small on purpose.** The buildings archive is added to the map only when the camera
 reaches zoom 12 (`src/buildings.ts`), so the national view doesn't fetch its header. The scale bar is computed
 from zoom and latitude (`src/scale.ts`) instead of MapLibre's ScaleControl, which reads the depth buffer
-back from the GPU on every move when terrain is on. Hover and click run at most one feature query per frame,
-and none below zoom 14. `npm run budget` (also in CI and the Pages build) fails if the gzip size of
-`index.html`, its scripts and styles and the MapLibre worker passes `budget.json`. New tools should load
-with `import()` so they stay outside that budget; the optional layers (`src/overlays.ts`) already do, and
-each adds its source only when it is first switched on.
+back from the GPU on every move when terrain is on. Hover runs at most one feature query per frame, and none
+below zoom 14; a click runs one query for click-for-info, on visible layers only. `npm run budget` (also in CI and the Pages build) fails if the gzip size of
+`index.html`, its scripts and styles and the MapLibre worker passes `budget.json`, or if there are more of
+those files than it allows (each is a request before the first frame). Tools load with `import()` so they
+stay outside that budget (`src/tools/`, wired in `src/ui.ts`); the optional layers (`src/overlays.ts`) do the
+same, and each adds its source only when it is first switched on.
 
 **The pan limit is also a zoom limit.** MapLibre keeps the viewport inside `maxBounds`, so a tight
 box around a tall, narrow country stops a wide screen from zooming out far enough. That is the
@@ -211,6 +255,7 @@ in that folder, and put `VITE_OFEK_TILE_URL=http://localhost:8787` in `.env.loca
 - Vector data: [Overture Maps](https://overturemaps.org) release 2026-11-18.0, which includes © OpenStreetMap contributors (ODbL), Microsoft ML Buildings (CDLA-Permissive-2.0) and ESA WorldCover (CC BY 4.0).
 - Aerial imagery (optional): Ofek WMTS mosaic `arzi2025_2026`. Off unless the build gets the proxy address; see "Optional aerial imagery (Ofek)" above. Its capabilities list no fees or access constraints but give no licence or attribution terms, so public use still needs Ofek's confirmation.
 - Bike tracks and stream lines: OpenStreetMap, through the same Overture release.
+- Search index (`public/search-index.json`): place names from the divisions theme of the same Overture release (© OpenStreetMap contributors, ODbL, among its sources). The file names its source in its `attribution` field.
 - Optional layers, present only if their pipeline step was run: marked trails from OpenStreetMap through the Overpass API (ODbL); forest reserves and drainage sub-basins from the Ministry of Agriculture's open GIS, which the ministry lists on data.gov.il under that site's open licence (credit required; the listing was read from a third party's notes and should be confirmed before publishing).
 - Font: Rubik, SIL Open Font License (`public/fonts/OFL.txt`).
 - Code: MIT.
