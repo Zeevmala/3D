@@ -1,5 +1,7 @@
 # 3D — a 3D map of Israel (POC)
 
+**Live map:** [zeevmala.github.io/3D](https://zeevmala.github.io/3D/)
+
 Terrain and extruded buildings for the whole country, rendered in the browser from open data.
 A static site: no backend, no API keys, and no third-party tile service at runtime.
 
