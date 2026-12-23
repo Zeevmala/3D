@@ -27,6 +27,7 @@ arcgis = load("arcgis.py")
 tlv = load("03_tlv_heights.py")
 trails = load("05_marked_trails.py")
 fusion = load("06_fuse_heights.py")
+search = load("08_search_index.py")
 
 from shapely.geometry import box, mapping, shape  # noqa: E402
 
@@ -161,6 +162,54 @@ class Fusion(unittest.TestCase):
         self.assertIsNone(index.match(box(50, 50, 51, 51)))
         self.assertTrue(index.near(3, 3))
         self.assertFalse(index.near(200, 3))
+
+
+class SearchIndex(unittest.TestCase):
+    """08_search_index.py: which Overture divisions become search entries, under which names, in which order."""
+
+    @staticmethod
+    def division(primary, common=None, subtype="locality", cls="town", lon=34.9, lat=32.0, prominence=50, population=None):
+        # `common` as pyarrow hands a map column over: a list of pairs.
+        return {"names": {"primary": primary, "common": list((common or {}).items())}, "subtype": subtype, "class": cls,
+                "population": population, "cartography": {"prominence": prominence}, "lon": lon, "lat": lat}
+
+    def test_hebrew_and_english_names(self):
+        names = {"primary": "תל אביב-יפו", "common": [("en", "Tel Aviv-Yafo"), ("ar", "تل أبيب")]}
+        self.assertEqual(search.hebrew_name(names), "תל אביב-יפו")          # primary is in Hebrew letters
+        self.assertEqual(search.english_name(names), "Tel Aviv-Yafo")
+        arabic_primary = {"primary": "الناصرة", "common": {"he": "נצרת", "en": "Nazareth"}}  # a dict works too
+        self.assertEqual(search.hebrew_name(arabic_primary), "נצרת")
+        self.assertEqual(search.hebrew_name({"primary": "الطيبة", "common": []}), "")
+        self.assertEqual(search.english_name({"primary": "Aqaba"}), "Aqaba")    # plain Latin primary
+        self.assertEqual(search.english_name({"primary": "Ẕefat"}), "")          # not plain Latin, not tagged English
+        self.assertEqual(search.hebrew_name(None), "")
+        # Direction marks and doubled spaces inside a name would make it unfindable.
+        self.assertEqual(search.hebrew_name({"primary": "\u200fקריית  שמונה\u200e"}), "קריית שמונה")
+
+    def test_entry_keeps_places_on_the_map_and_cities_around_it(self):
+        _, place = search.entry(self.division("חיפה", {"en": "Haifa"}, cls="city", lon=34.99843, lat=32.81912))
+        self.assertEqual(place, ["חיפה", "Haifa", 34.9984, 32.8191, 0])
+        self.assertEqual(search.entry(self.division("x", {"en": "Hood"}, subtype="neighborhood", cls=None))[1][4], 4)
+        self.assertEqual(search.entry(self.division("x", {"en": "Hamlet"}, cls="hamlet"))[1][4], 3)
+        # Outside the detailed box: a city stays, a village goes. Outside the wide box: nothing stays.
+        self.assertIsNotNone(search.entry(self.division("دمشق", {"en": "Damascus"}, cls="city", lon=36.29, lat=33.51)))
+        self.assertIsNone(search.entry(self.division("x", {"en": "Far village"}, cls="village", lon=36.29, lat=33.51)))
+        self.assertIsNone(search.entry(self.division("x", {"en": "Baghdad"}, cls="city", lon=44.4, lat=33.3)))
+        # No Hebrew and no English name: not searchable. A county is not a place to fly to.
+        self.assertIsNone(search.entry(self.division("الطيبة")))
+        self.assertIsNone(search.entry(self.division("x", {"en": "Some county"}, subtype="county")))
+
+    def test_build_orders_by_prominence_and_drops_repeats(self):
+        rows = [
+            self.division("כפר", {"en": "Village"}, cls="village", prominence=90),
+            self.division("עיירה", {"en": "Town"}, cls="town", prominence=10),
+            self.division("עיר ב", {"en": "City B"}, cls="city", prominence=40),
+            self.division("עיר א", {"en": "City A"}, cls="city", prominence=80),
+            self.division("עיר א", {"en": "City A"}, cls="city", prominence=80, lon=34.9004),      # the same place, a second record
+            self.division("عمّان", {"en": "Amman"}, cls="city", prominence=99, lon=36.5, lat=32.0),   # the surround's city comes last
+            self.division("x", subtype="country"),
+        ]
+        self.assertEqual([p[1] for p in search.build(rows)], ["City A", "City B", "Town", "Village", "Amman"])
 
 
 if __name__ == "__main__":
