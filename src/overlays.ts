@@ -113,6 +113,8 @@ export const OVERLAYS: Overlay[] = [
     attribution: MOAG,
     below: ['roads-minor'],
     layers: [
+      // Drawn with no fill, but present: a click inside a basin, not only on its outline, can then name it (tools/info.ts).
+      { id: 'sub-basins-area', type: 'fill', source: sourceId('basins'), 'source-layer': 'sub_basins', paint: { 'fill-color': '#1565c0', 'fill-opacity': 0 } },
       {
         id: 'sub-basins',
         type: 'line',

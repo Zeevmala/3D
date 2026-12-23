@@ -13,6 +13,10 @@ import { initUi } from './ui';
 
 function main(): void {
   applyLang();
+  // ?embed=1 hides the panels, for an iframe on another page (style.css). The map then waits for Ctrl + scroll
+  // or two fingers, so scrolling the host page does not zoom the map by accident.
+  const embed = /[?&]embed=1(&|$)/.test(location.search);
+  document.documentElement.classList.toggle('embed', embed);
   setWorkerUrl(workerUrl);
   // metadata: an archive read by URL (buildings) brings its own credit line, written by the pipeline.
   const protocol = new Protocol({ metadata: true });
@@ -23,7 +27,7 @@ function main(): void {
   addProtocol('pmtiles', shared as unknown as Parameters<typeof addProtocol>[1]);
 
   // Keep the country clear of the control panel, which sits at the inline-start edge on wide screens.
-  const panelPad = innerWidth > 640 ? 320 : 30;
+  const panelPad = innerWidth > 640 && !embed ? 320 : 30;
   // Extra bottom padding: the fit is computed for a top-down view, and pitch pushes the south edge off-screen.
   const padding = { top: 30, bottom: 110, left: getLang() === 'he' ? 30 : panelPad, right: getLang() === 'he' ? panelPad : 30 };
 
@@ -39,6 +43,7 @@ function main(): void {
     maxBounds: MAX_BOUNDS,
     hash: true,
     attributionControl: false,
+    cooperativeGestures: embed,
   });
 
   // Controls sit opposite the panel: panel at inline-start, controls at inline-end.
@@ -50,6 +55,20 @@ function main(): void {
 
   // A shared link (URL hash) wins; otherwise frame the whole country.
   if (!location.hash) map.fitBounds(COUNTRY_BOUNDS, { padding, pitch: 35, duration: 0 });
+
+  if (embed) {
+    const link = document.getElementById('full-map') as HTMLAnchorElement;
+    link.hidden = false;
+    const fullMap = (): void => {
+      const url = new URL(location.href);
+      url.searchParams.delete('embed');
+      link.href = url.href;
+    };
+    // A real link from the start (keyboard, middle click), refreshed at the click so the full map opens
+    // on the view the visitor has reached.
+    fullMap();
+    for (const type of ['click', 'auxclick', 'contextmenu', 'focus']) link.addEventListener(type, fullMap);
+  }
 
   map.on('error', (e) => console.error('map error:', e.error?.message ?? e));
   map.once('load', () => initUi(map, base));

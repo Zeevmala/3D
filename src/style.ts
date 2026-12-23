@@ -1,4 +1,4 @@
-import type { ExpressionSpecification, LayerSpecification, StyleSpecification, VectorSourceSpecification } from 'maplibre-gl';
+import type { ExpressionSpecification, LayerSpecification, LightSpecification, StyleSpecification, VectorSourceSpecification } from 'maplibre-gl';
 import {
   BASE_TILES,
   DATA_BASE,
@@ -9,6 +9,7 @@ import {
   TERRAIN_MAXZOOM,
   TERRAIN_MINZOOM,
   TERRAIN_TILE_SIZE,
+  TERRAIN_TILES,
   WIDE_BOUNDS,
 } from './config';
 import { OFEK_ENABLED, OFEK_SOURCE_ID, ofekLayer, ofekSource } from './ofek';
@@ -35,6 +36,12 @@ export const HEIGHT_RAMP: [number, string][] = [
   [250, '#45264f'],
 ];
 export const UNKNOWN_HEIGHT_COLOR = '#d8d5cd';
+
+/** The map's own lighting. The sun slider (tools/sun-tool.ts) changes these three and puts them back. */
+export const DEFAULT_LIGHT: LightSpecification = { anchor: 'map', position: [1.3, 315, 45], intensity: 0.45 };
+/** Degrees clockwise from north; 335 is MapLibre's default, written out so it can be restored. */
+export const HILLSHADE_DIRECTION = 335;
+export const HILLSHADE_EXAGGERATION = 0.45;
 
 /** True when the pipeline found a height for the building from any source (see pipeline/06_fuse_heights.py). */
 const hasMeasuredHeight: ExpressionSpecification = ['any', ['has', 'height'], ['has', 'num_floors']];
@@ -73,7 +80,7 @@ function fontFaces(weight: 400 | 600) {
 export function buildStyle(): StyleSpecification {
   const dem = {
     type: 'raster-dem' as const,
-    tiles: [`${DATA_BASE}terrain/{z}/{x}/{y}.webp`],
+    tiles: [TERRAIN_TILES],
     encoding: 'terrarium' as const,
     tileSize: TERRAIN_TILE_SIZE,
     minzoom: TERRAIN_MINZOOM,
@@ -113,7 +120,7 @@ export function buildStyle(): StyleSpecification {
       'sky-horizon-blend': 0.8,
       'atmosphere-blend': 0.6,
     },
-    light: { anchor: 'map', position: [1.3, 315, 45], intensity: 0.45 },
+    light: DEFAULT_LIGHT,
     layers: [
       { id: 'background', type: 'background', paint: { 'background-color': '#e4dcc6' } },
       {
@@ -165,7 +172,8 @@ export function buildStyle(): StyleSpecification {
         type: 'hillshade',
         source: 'dem-shade',
         paint: {
-          'hillshade-exaggeration': 0.45,
+          'hillshade-exaggeration': HILLSHADE_EXAGGERATION,
+          'hillshade-illumination-direction': HILLSHADE_DIRECTION,
           'hillshade-shadow-color': '#4a3f33',
           'hillshade-highlight-color': '#fffaf0',
           'hillshade-accent-color': '#6b5d4c',

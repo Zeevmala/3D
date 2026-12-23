@@ -24,6 +24,11 @@
         <button id="lang" type="button" class="ghost" data-i18n="toggleLang"></button>
       </header>
 
+      <div id="search" role="search">
+        <input id="search-input" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" data-i18n-placeholder="search" />
+        <ul id="search-results" role="listbox" hidden></ul>
+      </div>
+
       <section>
         <h2 data-i18n="flyTo"></h2>
         <div id="presets" class="chips"></div>
@@ -35,14 +40,26 @@
           <output id="exaggeration-value"></output>
         </label>
         <input id="exaggeration" type="range" min="1" max="3" step="0.1" />
-        <label class="check"><input id="toggle-buildings" type="checkbox" checked /> <span data-i18n="buildings"></span></label>
-        <label class="check"><input id="toggle-labels" type="checkbox" checked /> <span data-i18n="labels"></span></label>
-        <label class="check" id="imagery-row" hidden><input id="toggle-imagery" type="checkbox" /> <span data-i18n="imagery"></span></label>
+        <label class="check"><input id="toggle-buildings" type="checkbox" data-layer="buildings" autocomplete="off" checked /> <span data-i18n="buildings"></span></label>
+        <label class="check"><input id="toggle-labels" type="checkbox" data-layer="labels" autocomplete="off" checked /> <span data-i18n="labels"></span></label>
+        <label class="check" id="imagery-row" hidden><input id="toggle-imagery" type="checkbox" data-layer="imagery" autocomplete="off" /> <span data-i18n="imagery"></span></label>
       </section>
 
       <section id="overlays-section" hidden>
         <h2 data-i18n="layers"></h2>
         <div id="overlays"></div>
+      </section>
+
+      <section>
+        <h2 data-i18n="tools"></h2>
+        <div id="tools" class="chips">
+          <button type="button" data-tool="measure" data-i18n="toolMeasure"></button>
+          <button type="button" data-tool="track" data-i18n="toolTrack"></button>
+          <button type="button" data-tool="sun" data-i18n="toolSun"></button>
+          <button type="button" data-tool="tour" data-i18n="toolTour"></button>
+          <button type="button" data-tool="share" data-i18n="toolShare"></button>
+          <button type="button" data-tool="image" data-i18n="toolImage"></button>
+        </div>
       </section>
 
       <section id="legend">
@@ -55,6 +72,7 @@
     </aside>
 
     <div id="readout" dir="ltr"></div>
+    <a id="full-map" target="_blank" rel="noopener" data-i18n="fullMap" hidden></a>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

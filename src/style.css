@@ -41,6 +41,9 @@ h1 { font-size: 1.2rem; font-weight: 600; margin: 0; line-height: 1.25; }
 h2 { font-size: 0.78rem; font-weight: 600; margin: 0 0 8px; color: var(--ink-soft); }
 section { margin-block-start: 14px; padding-block-start: 12px; border-block-start: 1px solid var(--line); }
 
+#search { margin-block-start: 12px; }
+#search-input { width: 100%; font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+
 button { font: inherit; color: inherit; cursor: pointer; }
 .ghost { background: none; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; font-size: 0.8rem; white-space: nowrap; }
 .ghost:hover, .chips button:hover { border-color: var(--accent); }
@@ -93,10 +96,9 @@ input[type='range'] { width: 100%; accent-color: var(--accent); margin: 6px 0 10
 #readout:empty { display: none; }
 
 .maplibregl-popup-content { font-family: inherit; border-radius: 10px; padding: 10px 14px; font-size: 0.85rem; }
-.popup h3 { margin: 0 0 4px; font-size: 0.95rem; font-weight: 600; }
-.popup dl { margin: 0; display: grid; grid-template-columns: auto auto; gap: 2px 12px; }
-.popup dt { color: var(--ink-soft); }
-.popup dd { margin: 0; }
+/* Embedded in another page (?embed=1): the map, its credits and a way out to the full map. */
+#full-map { position: fixed; inset-block-start: 10px; inset-inline-start: 10px; z-index: 2; padding: 5px 10px; background: var(--paper); border: 1px solid var(--line); border-radius: 999px; font-size: 0.8rem; color: inherit; text-decoration: none; }
+#full-map[hidden], .embed #panel, .embed #panel-toggle, .embed #readout { display: none; }
 
 @media (max-width: 640px) {
   #panel-toggle { display: block; }
