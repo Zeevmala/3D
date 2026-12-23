@@ -8,7 +8,7 @@ import type { RasterLayerSpecification, RasterSourceSpecification } from 'maplib
  * address in VITE_OFEK_TILE_URL. Without it the layer does not exist.
  */
 const PROXY_URL = /^(https:\/\/[^\s?#]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
-const proxyUrl = (import.meta.env.VITE_OFEK_TILE_URL ?? '').trim().replace(/\/+$/, '');
+const proxyUrl = (import.meta.env?.VITE_OFEK_TILE_URL ?? '').trim().replace(/\/+$/, '');
 
 export const OFEK_ENABLED = PROXY_URL.test(proxyUrl);
 export const OFEK_SOURCE_ID = 'ofek';
@@ -20,7 +20,7 @@ const LAYER = 'arzi2025_2026';
 const BOUNDS: [number, number, number, number] = [34.244, 29.481, 35.882, 33.296];
 
 /** Style layers that photography replaces. Buildings, labels and terrain stay. */
-export const LAYERS_UNDER_IMAGERY = ['relief-color', 'land-cover', 'hillshade', 'water', 'roads-minor', 'rail', 'roads-major', 'buildings-flat'];
+export const LAYERS_UNDER_IMAGERY = ['relief-color', 'land-cover', 'hillshade', 'water', 'waterways', 'roads-minor', 'rail', 'roads-major', 'buildings-flat'];
 
 export function ofekSource(): RasterSourceSpecification {
   return {

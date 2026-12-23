@@ -11,6 +11,7 @@ A static site: no backend, no API keys, and no third-party tile service at runti
 ```bash
 npm install
 npm run data:pull  # fetches the built map data (the `data` branch) into public/data
+                   # `npm run data:pull -- <branch>` fetches data staged on another branch
 npm run dev        # http://localhost:5173
 npm run build      # typecheck + static build in dist/
 npm test           # unit tests (Node 22.18+)
@@ -35,11 +36,16 @@ English only; `?lang=he` switches the interface (not the map) to Hebrew.
 
 ```
 src/         the web app (style.ts is the map style; config.ts holds extents and presets)
-pipeline/    builds the data
+pipeline/    builds the data, in this order
   01_overture_extract.py   bbox extract from Overture GeoParquet on S3 -> slim GeoJSONSeq
   02_dem_tiles.py          Survey of Israel DEM (+ SRTM surround) -> Terrarium z/x/y tiles
-  03_build_tiles.sh        tippecanoe -> land_cover, water, roads, places, buildings .pmtiles
+  03_tlv_heights.py        Tel Aviv-Yafo measured building heights (municipal layer 513)       optional
+  04_moag_layers.py        forest reserves and drainage sub-basins (Ministry of Agriculture)   optional
+  05_marked_trails.py      marked hiking and cycling trails (OpenStreetMap, through Overpass)  optional
+  06_fuse_heights.py       one height, height_source and height_error per building
+  07_build_tiles.sh        tippecanoe -> base.pmtiles and buildings.pmtiles
 scripts/     pull-data.mjs for local development
+tests/       npm test (app) and python -m unittest discover -s tests -p "test_*.py" (pipeline)
 ```
 
 ### Rebuilding the data
@@ -51,8 +57,17 @@ from [omap.org.il/help#dem](https://omap.org.il/help#dem). On Windows run it und
 pip install -r pipeline/requirements.txt
 python pipeline/01_overture_extract.py                       # ~2 min, 3.25 M buildings
 python pipeline/02_dem_tiles.py israel-dem-10m-itm.tif       # ~5 min
-pipeline/03_build_tiles.sh                                   # ~3 min
+python pipeline/03_tlv_heights.py                            # optional, see below
+python pipeline/04_moag_layers.py                            # optional
+python pipeline/05_marked_trails.py                          # optional
+python pipeline/06_fuse_heights.py                           # ~30 s
+pipeline/07_build_tiles.sh                                   # ~5 min
 ```
+
+Steps 03 to 05 each download one outside source into `data-work/sources/`. Skip any of them and the build
+still works: the buildings keep their OpenStreetMap heights only, and the map offers a layer toggle only for
+the layers it finds in `base.pmtiles`. Step 03 reads the Tel Aviv-Yafo municipal map server; whether tiles
+derived from it are published is an open decision (see the roadmap).
 
 Output goes to `public/data/`; commit it to the `data` branch to publish. The Overture release is
 pinned in `pipeline/config.py`. Overture removes releases from S3 after about two months, so a
@@ -60,9 +75,13 @@ rebuild later means bumping the pin, which is a deliberate act rather than a sil
 
 ### Things that are not obvious
 
-**One archive per layer.** Layers have different maximum zooms (land cover 9, water and places 12,
-roads and buildings 14). The renderer overzooms a source past its own maximum, but a layer merged
-into a deeper archive just disappears from the deeper tiles, so they are kept apart.
+**One base archive, read through three sources.** Layers have different maximum zooms (land cover 9,
+water and places 12, roads 14). The renderer overzooms a source past its own maximum, but a layer merged
+into a deeper archive just disappears from the deeper tiles. So `base.pmtiles` holds every layer up to its
+own maximum zoom, and the style reads it through three sources with declared maximum zooms of 9, 12 and 14
+(`src/style.ts`): one file and one header request, with each layer overzoomed as if it had its own archive.
+At low zoom the three sources ask for the same tile, and `src/tiles.ts` makes that a single download.
+Buildings stay in their own archive because it is added only on demand.
 
 **Two resolutions of terrain.** Zoom 9-12 tiles cover Israel and its close surroundings; zoom 5-8
 tiles cover a much wider box so a landscape screen can show the whole country without the relief
@@ -84,7 +103,8 @@ from zoom and latitude (`src/scale.ts`) instead of MapLibre's ScaleControl, whic
 back from the GPU on every move when terrain is on. Hover and click run at most one feature query per frame,
 and none below zoom 14. `npm run budget` (also in CI and the Pages build) fails if the gzip size of
 `index.html`, its scripts and styles and the MapLibre worker passes `budget.json`. New tools should load
-with `import()` so they stay outside that budget.
+with `import()` so they stay outside that budget; the optional layers (`src/overlays.ts`) already do, and
+each adds its source only when it is first switched on.
 
 **The pan limit is also a zoom limit.** MapLibre keeps the viewport inside `maxBounds`, so a tight
 box around a tall, narrow country stops a wide screen from zooming out far enough. That is the
@@ -141,7 +161,8 @@ in that folder, and put `VITE_OFEK_TILE_URL=http://localhost:8787` in `.env.loca
 ## Data and licences
 
 - Elevation: Survey of Israel 5 m contour layer, as the 10 m DEM published by [omap.org.il](https://omap.org.il) (attribution requested); SRTM via [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) outside the survey area.
-- Vector data: [Overture Maps](https://overturemaps.org) release 2026-11-18.0, which includes © OpenStreetMap contributors (ODbL), Microsoft ML Buildings (CDLA-Permissive-2.0) and ESA WorldCover (CC BY 4.0).
+- Vector data: [Overture Maps](https://overturemaps.org) release 2026-11-18.0, which includes © OpenStreetMap contributors (ODbL), Microsoft ML Buildings (CDLA-Permissive-2.0) and ESA WorldCover (CC BY 4.0). Bike tracks and stream lines come from it too.
+- Optional layers, present only if their pipeline step was run: marked trails from OpenStreetMap through the Overpass API (ODbL); forest reserves and drainage sub-basins from the Ministry of Agriculture's open GIS, which the ministry lists on data.gov.il under that site's open licence (credit required; the listing was read from a third party's notes and should be confirmed before publishing).
 - Aerial imagery (optional): Ofek WMTS mosaic `arzi2025_2026`. Off unless the build gets the proxy address; see "Optional aerial imagery (Ofek)" above. Its capabilities list no fees or access constraints but give no licence or attribution terms, so public use still needs Ofek's confirmation.
 - Font: Rubik, SIL Open Font License (`public/fonts/OFL.txt`).
 - Code: MIT.

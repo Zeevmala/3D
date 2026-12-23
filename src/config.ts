@@ -4,10 +4,18 @@ import type { LngLatBoundsLike } from 'maplibre-gl';
  * All map data is built by `pipeline/` and served from `data/` next to the app:
  *   terrain/{z}/{x}/{y}.webp  Terrarium DEM, 512 px (Survey of Israel contours; SRTM outside the survey area).
  *                             z9-12 cover Israel and its close surroundings, z5-8 a wider region.
- *   land_cover.pmtiles, water.pmtiles, roads.pmtiles, places.pmtiles (English names)
- *   buildings.pmtiles         building, building_part, z13-14
+ *   base.pmtiles              land_cover (to z9); water, places, waterways and the optional forest_reserves
+ *                             and sub_basins (to z12); roads and the optional trails (to z14). English names.
+ *   buildings.pmtiles         building, building_part, z13-14, with the fused height and its source
  */
 export const DATA_BASE = new URL('data/', document.baseURI).href;
+export const BASE_ARCHIVE = `${DATA_BASE}base.pmtiles`;
+/** Tile URL template of the base archive, shared by every source that reads it (see style.ts). */
+export const BASE_TILES = `pmtiles://${BASE_ARCHIVE}/{z}/{x}/{y}`;
+/** west, south, east, north. Pipeline WIDE_BBOX: land cover, water and places reach this far. */
+export const WIDE_BOUNDS: [number, number, number, number] = [29.5, 26.8, 40.6, 35.8];
+/** Pipeline CONTEXT_BBOX: roads, waterways and the optional layers stay inside it. */
+export const DETAIL_BOUNDS: [number, number, number, number] = [33.95, 29.25, 36.15, 33.55];
 export const TERRAIN_TILE_SIZE = 512;
 export const TERRAIN_MINZOOM = 5;
 export const TERRAIN_MAXZOOM = 12;

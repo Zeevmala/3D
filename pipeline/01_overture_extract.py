@@ -17,7 +17,7 @@ import pyarrow.dataset as ds
 import pyarrow.fs as fs
 import shapely
 
-from config import BBOX, WIDE_BBOX, OVERTURE_BUCKET, OVERTURE_RELEASE, WORK_DIR
+from config import BBOX, CONTEXT_BBOX, WIDE_BBOX, OVERTURE_BUCKET, OVERTURE_DIR, OVERTURE_RELEASE
 
 
 def s3() -> fs.S3FileSystem:
@@ -52,7 +52,9 @@ def clean(props: dict) -> dict:
     return {k: v for k, v in props.items() if v is not None}
 
 
-def extract(theme: str, typ: str, columns: list[str], to_props, out_name: str, row_filter=None, box=BBOX) -> int:
+def extract(theme: str, typ: str, columns: list[str], to_props, out_name: str, row_filter=None, box=BBOX,
+            geom_types: frozenset[str] | None = None) -> int:
+    """Write one Overture type to GeoJSONSeq. `geom_types` keeps only those shapely geometry types."""
     W, S, E, N = box
     path = f"{OVERTURE_BUCKET}/release/{OVERTURE_RELEASE}/theme={theme}/type={typ}/"
     dataset = ds.dataset(path, filesystem=s3(), format="parquet")
@@ -63,14 +65,16 @@ def extract(theme: str, typ: str, columns: list[str], to_props, out_name: str, r
     )
     if row_filter is not None:
         flt = flt & row_filter
-    out_path = os.path.join(WORK_DIR, out_name)
+    out_path = os.path.join(OVERTURE_DIR, out_name)
     n, t0 = 0, time.time()
     with open(out_path, "wb") as out:
         for batch in dataset.to_batches(columns=columns + ["geometry"], filter=flt, batch_size=50_000):
             rows = batch.to_pylist()
             geoms = shapely.from_wkb([r["geometry"] for r in rows])
             geojson = shapely.to_geojson(geoms)
-            for row, gj in zip(rows, geojson):
+            for row, geom, gj in zip(rows, geoms, geojson):
+                if geom_types is not None and geom.geom_type not in geom_types:
+                    continue
                 props = to_props(row)
                 if props is None:
                     continue
@@ -128,6 +132,21 @@ def water_props(row: dict) -> dict | None:
     return {"subtype": row.get("subtype"), "class": row.get("class"), "name": english_name(row.get("names"))}
 
 
+WATERWAY_MINZOOM = {"river": 8, "canal": 10, "stream": 11}
+
+
+def waterway_props(row: dict) -> dict | None:
+    """Centre-lines of rivers, streams and canals. Dry wadis are kept and flagged: on this map they are the drainage."""
+    if row.get("subtype") not in WATERWAY_MINZOOM:
+        return None
+    return {
+        "subtype": row["subtype"],
+        "intermittent": True if row.get("is_intermittent") else None,
+        "name": english_name(row.get("names")),
+        "_minzoom": WATERWAY_MINZOOM[row["subtype"]],
+    }
+
+
 ROAD_CLASSES = {
     "motorway", "trunk", "primary", "secondary", "tertiary", "residential",
     "unclassified", "living_street", "service", "pedestrian",
@@ -137,6 +156,9 @@ ROAD_CLASSES = {
 def segment_props(row: dict) -> dict | None:
     if row.get("subtype") == "rail":
         return {"kind": "rail", "class": row.get("class"), "_minzoom": 9}
+    if row.get("subtype") == "road" and row.get("class") == "cycleway":
+        # Dedicated cycle tracks (OSM highway=cycleway). Lanes painted on a road are not a class of their own.
+        return {"kind": "cycle", "class": "cycleway", "_minzoom": 11}
     if row.get("subtype") == "road" and row.get("class") in ROAD_CLASSES:
         return {"kind": "road", "class": row["class"], "_minzoom": ROAD_MINZOOM.get(row["class"], 13)}
     return None
@@ -169,11 +191,12 @@ def place_props(row: dict) -> dict | None:
 
 
 def main() -> None:
-    os.makedirs(WORK_DIR, exist_ok=True)
+    os.makedirs(OVERTURE_DIR, exist_ok=True)
     only = set(sys.argv[1:])
     jobs = [
         ("divisions", "division", ["names", "subtype", "class", "population", "cartography", "country", "bbox"], place_props, "places.geojsonl", None),
         ("base", "water", ["names", "subtype", "class", "is_intermittent"], water_props, "water.geojsonl", None),
+        ("base", "water", ["names", "subtype", "class", "is_intermittent"], waterway_props, "waterways.geojsonl", None),
         ("base", "land_cover", ["subtype"], lambda r: {"subtype": r.get("subtype")}, "land_cover.geojsonl", None),
         ("transportation", "segment", ["names", "subtype", "class"], segment_props, "segments.geojsonl",
          pc.field("subtype").isin(["road", "rail"])),
@@ -183,9 +206,14 @@ def main() -> None:
          building_props, "buildings.geojsonl", None),
     ]
     for theme, typ, cols, fn, out, flt in jobs:
-        if only and typ not in only:
+        name = out.removesuffix(".geojsonl")
+        if only and typ not in only and name not in only:
             continue
-        extract(theme, typ, cols, fn, out, flt, WIDE_BBOX if typ in ("water", "land_cover", "division") else BBOX)
+        if name == "waterways":
+            # Lines only, and only inside the detailed box: the wide surround needs no wadis.
+            extract(theme, typ, cols, fn, out, flt, CONTEXT_BBOX, frozenset({"LineString", "MultiLineString"}))
+        else:
+            extract(theme, typ, cols, fn, out, flt, WIDE_BBOX if typ in ("water", "land_cover", "division") else BBOX)
 
 
 if __name__ == "__main__":

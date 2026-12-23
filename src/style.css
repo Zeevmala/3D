@@ -51,7 +51,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .row { display: flex; justify-content: space-between; font-size: 0.86rem; }
 output { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
 input[type='range'] { width: 100%; accent-color: var(--accent); margin: 6px 0 10px; }
-.check[hidden] { display: none; }
+.check[hidden], section[hidden] { display: none; }
 .check { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; padding: 4px 0; }
 .check input { accent-color: var(--accent); width: 16px; height: 16px; }
 

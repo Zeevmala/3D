@@ -1,12 +1,15 @@
 import type { ExpressionSpecification, LayerSpecification, StyleSpecification, VectorSourceSpecification } from 'maplibre-gl';
 import {
+  BASE_TILES,
   DATA_BASE,
   DEFAULT_BUILDING_HEIGHT_M,
   DEFAULT_EXAGGERATION,
+  DETAIL_BOUNDS,
   METRES_PER_FLOOR,
   TERRAIN_MAXZOOM,
   TERRAIN_MINZOOM,
   TERRAIN_TILE_SIZE,
+  WIDE_BOUNDS,
 } from './config';
 import { OFEK_ENABLED, OFEK_SOURCE_ID, ofekLayer, ofekSource } from './ofek';
 
@@ -33,8 +36,10 @@ export const HEIGHT_RAMP: [number, string][] = [
 ];
 export const UNKNOWN_HEIGHT_COLOR = '#d8d5cd';
 
+/** True when the pipeline found a height for the building from any source (see pipeline/06_fuse_heights.py). */
 const hasMeasuredHeight: ExpressionSpecification = ['any', ['has', 'height'], ['has', 'num_floors']];
 
+// `height` is the fused value. The floor-count branch only serves data built before the fusion step existed.
 const buildingHeight: ExpressionSpecification = [
   'case',
   ['has', 'height'],
@@ -88,11 +93,12 @@ export function buildStyle(): StyleSpecification {
       // sharing one makes the hillshade resolution follow the coarser terrain mesh tiles.
       'dem-terrain': dem,
       'dem-shade': dem,
-      // One archive per layer: each has its own maximum zoom and is overzoomed past it.
-      land_cover: { type: 'vector', url: `pmtiles://${DATA_BASE}land_cover.pmtiles`, attribution: overtureAttribution },
-      water: { type: 'vector', url: `pmtiles://${DATA_BASE}water.pmtiles` },
-      roads: { type: 'vector', url: `pmtiles://${DATA_BASE}roads.pmtiles` },
-      places: { type: 'vector', url: `pmtiles://${DATA_BASE}places.pmtiles` },
+      // One archive, three sources. base.pmtiles holds layers with different maximum zooms; a source overzooms
+      // past its declared maxzoom, so each group of layers gets a source that stops where its data stops.
+      // The sources ask for the same tiles at low zoom, and tiles.ts makes that one download.
+      base9: { type: 'vector', tiles: [BASE_TILES], minzoom: 5, maxzoom: 9, bounds: WIDE_BOUNDS, attribution: overtureAttribution },
+      base12: { type: 'vector', tiles: [BASE_TILES], minzoom: 5, maxzoom: 12, bounds: WIDE_BOUNDS },
+      base14: { type: 'vector', tiles: [BASE_TILES], minzoom: 6, maxzoom: 14, bounds: DETAIL_BOUNDS },
       // buildings: added by buildings.ts once the map nears zoom 13, so the national view skips its header fetch.
       // Optional aerial photography; absent unless the build was given the service URL.
       ...(OFEK_ENABLED ? { [OFEK_SOURCE_ID]: ofekSource() } : {}),
@@ -134,7 +140,7 @@ export function buildStyle(): StyleSpecification {
       {
         id: 'land-cover',
         type: 'fill',
-        source: 'land_cover',
+        source: 'base9',
         'source-layer': 'land_cover',
         paint: {
           'fill-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.5, 13, 0.3],
@@ -168,12 +174,31 @@ export function buildStyle(): StyleSpecification {
       },
       // Hidden until the imagery toggle; it covers everything below it, so it sits just above the relief.
       ...(OFEK_ENABLED ? [ofekLayer()] : []),
-      // Dry wadis, pools and stream centre-lines are already removed in the pipeline.
-      { id: 'water', type: 'fill', source: 'water', 'source-layer': 'water', paint: { 'fill-color': '#9cc7de' } },
+      // Water bodies that hold water most of the year; dry wadi beds and pools are removed in the pipeline.
+      { id: 'water', type: 'fill', source: 'base12', 'source-layer': 'water', paint: { 'fill-color': '#9cc7de' } },
+      {
+        // Rivers, canals and streams as centre-lines. A wadi that runs only after rain is fainter.
+        id: 'waterways',
+        type: 'line',
+        source: 'base12',
+        'source-layer': 'waterways',
+        minzoom: 8,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': '#7fb2cf',
+          'line-opacity': ['case', ['==', ['get', 'intermittent'], true], 0.55, 0.95],
+          'line-width': [
+            'interpolate', ['exponential', 1.5], ['zoom'],
+            8, ['match', ['get', 'subtype'], 'river', 0.8, 0.3],
+            12, ['match', ['get', 'subtype'], 'river', 2, 0.8],
+            16, ['match', ['get', 'subtype'], 'river', 6, 2.5],
+          ],
+        },
+      },
       {
         id: 'roads-minor',
         type: 'line',
-        source: 'roads',
+        source: 'base14',
         'source-layer': 'roads',
         minzoom: 12.5,
         filter: ['all', ['==', ['get', 'kind'], 'road'], ['in', ['get', 'class'], ['literal', ['tertiary', 'residential', 'unclassified', 'living_street', 'service', 'pedestrian']]]],
@@ -183,7 +208,7 @@ export function buildStyle(): StyleSpecification {
       {
         id: 'rail',
         type: 'line',
-        source: 'roads',
+        source: 'base14',
         'source-layer': 'roads',
         minzoom: 9,
         filter: ['==', ['get', 'kind'], 'rail'],
@@ -192,7 +217,7 @@ export function buildStyle(): StyleSpecification {
       {
         id: 'roads-major',
         type: 'line',
-        source: 'roads',
+        source: 'base14',
         'source-layer': 'roads',
         minzoom: 7,
         filter: ['all', ['==', ['get', 'kind'], 'road'], ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary']]]],
@@ -210,7 +235,7 @@ export function buildStyle(): StyleSpecification {
       {
         id: 'label-hood',
         type: 'symbol',
-        source: 'places',
+        source: 'base12',
         'source-layer': 'places',
         minzoom: 13,
         filter: ['in', ['get', 'subtype'], ['literal', ['neighborhood', 'macrohood']]],
@@ -220,7 +245,7 @@ export function buildStyle(): StyleSpecification {
       {
         id: 'label-town',
         type: 'symbol',
-        source: 'places',
+        source: 'base12',
         'source-layer': 'places',
         minzoom: 9,
         filter: ['all', ['==', ['get', 'subtype'], 'locality'], ['!=', ['get', 'class'], 'city']],
@@ -236,7 +261,7 @@ export function buildStyle(): StyleSpecification {
       {
         id: 'label-city',
         type: 'symbol',
-        source: 'places',
+        source: 'base12',
         'source-layer': 'places',
         filter: ['all', ['==', ['get', 'subtype'], 'locality'], ['==', ['get', 'class'], 'city']],
         layout: {

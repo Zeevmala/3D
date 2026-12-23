@@ -33,6 +33,9 @@ jobs:
           ref: data
           path: dist/data
       - run: rm -rf dist/data/.git
+      # The app reads data/base.pmtiles. If the data branch does not have it yet, stop here:
+      # nothing is deployed and the site that is live stays as it is.
+      - run: test -s dist/data/base.pmtiles || { echo "::error::the data branch has no base.pmtiles; publish the new data first"; exit 1; }
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
