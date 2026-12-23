@@ -97,6 +97,15 @@ outside a box around the rift.
 Kinneret and the Dead Sea. They are filled flat at the lowest surveyed shore elevation, so the
 Dead Sea sits at today's level rather than the year-2000 SRTM level about 20 m higher.
 
+**Two vertical references, neither converted.** Inside the survey area, elevations are the heights
+of the Survey of Israel's contour layer, taken here to be Israeli national orthometric heights; omap's
+download page says only "metres above sea level" and names no vertical datum. Outside it, the SRTM
+fill is on the EGM96 geoid. `02_dem_tiles.py` has no geoid step: both go into one tile set as they
+come, rounded to 1 m, and on its next run it writes this into the `description` of
+`terrain/tilejson.json`. Buildings are drawn as height above ground on that surface, so the map
+compares no absolute elevation across the two references today. The step this leaves where the two
+sources meet is under "Known limits".
+
 **Startup is kept small on purpose.** The buildings archive is added to the map only when the camera
 reaches zoom 12 (`src/buildings.ts`), so the national view doesn't fetch its header. The scale bar is computed
 from zoom and latitude (`src/scale.ts`) instead of MapLibre's ScaleControl, which reads the depth buffer
@@ -117,6 +126,17 @@ reason the wide surround exists.
   buildings are the ones with real data. Closing this gap is the main work ahead.
 - **The terrain is interpolated from 5 m contours**, so features under 5 m of relief are absent,
   and tiles stop at zoom 12 (about 16 m per pixel) to stay within what GitHub Pages hosts well.
+- **The terrain can step by one to three metres where survey data meets the SRTM fill.** The two are on
+  different vertical references and neither is converted. At 13 benchmarks published by Steinberg and
+  Tuchin (FIG Working Week 2009), Israeli levelled heights differ from EGM96 heights by -1.65 to
+  +1.19 m, and EGM2008 minus EGM96 runs from -1.4 m along the Dead Sea to +2.5 m on the Egypt border
+  (computed on rough border lines). The two elevation models also disagree regionally: where both
+  exist, on ground gentler than 5 degrees, survey minus SRTM as shipped has tile medians from -2.0 to
+  +2.6 m on eight zoom-12 sample tiles outside cities, and SRTM reads 2.8 and 4.6 m above the survey
+  terrain on two Tel Aviv tiles. Moving the fill from EGM96 to EGM2008 is an open option; it narrows
+  the eight medians only to -1.7 to +2.1 m, so it would reduce the step, not remove it. Swapping the
+  fill to Copernicus GLO-30 is not a fix either: it differs from SRTM by -3.2 to +1.2 m on the same
+  tiles. Figures computed 22 December 2026 with the NGA EGM96 and EGM2008 grids from PROJ-data.
 - **Labels exist only where the source has an English name**: about 1,300 localities and 1,150
   neighbourhoods in Israel. Places mapped only in Hebrew or Arabic are unlabelled.
 - **Building footprints are a mix** of OpenStreetMap (hand-drawn) and Microsoft ML Buildings
@@ -126,9 +146,32 @@ reason the wide surround exists.
 ## Roadmap
 
 1. ~~Own the data~~: done for geometry. Next: a fused `height`, `height_source`, `height_error` per building.
-2. **Measured heights where they exist**: Tel Aviv-Yafo municipal buildings layer.
+2. **Measured heights where they exist**: Tel Aviv-Yafo municipal buildings layer (IView2 layer 513).
+   - Height above ground is `max_height - min_height` (roof elevation minus bottom elevation), stored with
+     `height_source = "tlv-513-2019"`. On the 43,916 records that carry all three fields it equals the
+     layer's 2019 height field, `gova_simplex_2019`, to within 1 cm (read from the live server, 22 December 2026).
+   - Not the 2009 field, `gova_mpi_2009`, which gives 9 m for a building the 2019 field puts at 98 m, and not
+     the floors field, `ms_komot`, without a cross-check.
+   - The layer's `min_height` is an absolute elevation of the bottom of the structure and is not always the
+     ground: 5 records have it above 75 m. `src/style.ts` already reads a property named `min_height` as the
+     extrusion base relative to the ground, which is Overture's meaning. So Tel Aviv's bottom elevation is kept
+     under another name (for example `base_elevation`) for the 3D Tiles phase, and never written to `min_height`.
+   - **Open decision: whether to publish tiles derived from layer 513.** The municipality's open-data FAQ
+     (English) says "you are free to share and adapt our data for any purpose, provided you give the
+     appropriate credit". Its terms of use provide the data "AS IS" under "this license" and name no
+     licence. Neither page mentions the map server that hosts layer 513, and the layer's own page carries no
+     copyright text. The portal lists a "Structures" dataset; whether it is layer 513 was not confirmed.
 3. **Predicted heights elsewhere**: a regressor trained on the measured ones, with spatial cross-validation.
-4. **Real 3D**: 3D Tiles meshes (and later Gaussian splats) through a Three.js custom layer.
+   GlobalBuildingAtlas is a baseline to score in the evaluation table only and is never merged into the
+   published building table. Its README gives its heights, polygons and LoD1 models as CC BY-NC 4.0 and its
+   code as "MIT with Commons Clause (no commercial use allowed)"; this repository's code is MIT and the
+   building table here derives from data that includes ODbL sources. Its coverage of Israel is only partly confirmed: its tile index lists
+   the two 5-degree tiles for 30 to 35°N, and none was seen for the band south of 30°N, which holds Eilat.
+4. **Real 3D**: 3D Tiles 1.1 meshes (and later Gaussian splats) through a Three.js custom layer. 3D Tiles
+   heights are ellipsoidal, so this phase converts with EGM2008 (h = H + N) and states the error in the
+   tileset metadata: at fourteen benchmarks published by Steinberg and Tuchin (FIG Working Week 2009),
+   levelled heights minus EGM2008-derived heights run from -0.04 to +0.63 m, mean +0.25 m, largest in the
+   north. N itself (EGM2008) is about 17.1 m at Eilat, 24.0 m at Metula and 25.6 m at the Hermon summit.
 
 The reasoning, sources and the state of the art behind this are in [docs/research.md](docs/research.md)
 (written before the move to own data; its description of the POC is of the first version).
@@ -160,7 +203,9 @@ in that folder, and put `VITE_OFEK_TILE_URL=http://localhost:8787` in `.env.loca
 
 ## Data and licences
 
-- Elevation: Survey of Israel 5 m contour layer, as the 10 m DEM published by [omap.org.il](https://omap.org.il) (attribution requested); SRTM via [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) outside the survey area.
+- Elevation: Survey of Israel 5 m contour layer, as the 10 m DEM published by [omap.org.il](https://omap.org.il); SRTM via [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) outside the survey area. What each source's own pages say about the survey data, as read on 22 December 2026 (Hebrew, translated here):
+  - omap's [download page](https://omap.org.il/help#dem): "Data source: the elevation contours of the Survey of Israel. When using the file, cite the source." It names no licence for the DEM. omap's [repository](https://github.com/zomer-g/topo-il) says its MIT licence "applies to the code only" and that the data, the Survey of Israel contour lines included, "have their own terms".
+  - The Survey of Israel's gov.il service page [for a licence to publish one of its products](https://www.gov.il/he/service/license-for-advertising-product-survey-of-israel) says that usage restrictions (copyright) apply to Survey of Israel products, as set out in the Survey's usage licence; that a product or part of one may be displayed only after receiving approval, with the Survey's copyright noted; that some products carry royalties; and that the service is for those who wish to publish a product or part of one "in literature or research, in print, on the internet or by other means of publication".
 - Vector data: [Overture Maps](https://overturemaps.org) release 2026-11-18.0, which includes © OpenStreetMap contributors (ODbL), Microsoft ML Buildings (CDLA-Permissive-2.0) and ESA WorldCover (CC BY 4.0).
 - Aerial imagery (optional): Ofek WMTS mosaic `arzi2025_2026`. Off unless the build gets the proxy address; see "Optional aerial imagery (Ofek)" above. Its capabilities list no fees or access constraints but give no licence or attribution terms, so public use still needs Ofek's confirmation.
 - Bike tracks and stream lines: OpenStreetMap, through the same Overture release.
