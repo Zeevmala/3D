@@ -1,46 +1,34 @@
-import { Popup, type Map as MlMap, type MapGeoJSONFeature, type PointLike } from 'maplibre-gl';
+import type { Map as MlMap, MapGeoJSONFeature, MapMouseEvent, PointLike } from 'maplibre-gl';
 import type { PMTiles } from 'pmtiles';
 import { addBuildingsWhenNeeded } from './buildings';
-import { COUNTRY_BOUNDS, DEFAULT_BUILDING_HEIGHT_M, DEFAULT_EXAGGERATION, METRES_PER_FLOOR, PRESETS } from './config';
-import { applyLang, getLang, setLang, t, type StringKey } from './i18n';
+import { COUNTRY_BOUNDS, DEFAULT_EXAGGERATION, PRESETS } from './config';
+import { applyLang, getLang, setLang, t } from './i18n';
 import { LAYERS_UNDER_IMAGERY, OFEK_ENABLED, OFEK_LAYER_ID } from './ofek';
 import { BUILDING_LAYERS, BUILDINGS_3D_MINZOOM, HEIGHT_RAMP, LABEL_LAYERS, QUERYABLE_BUILDING_LAYERS, UNKNOWN_HEIGHT_COLOR } from './style';
+import type { ToolContext, ToolModules } from './tools/context';
+
+/**
+ * The tools, each behind its own import(): the browser downloads a tool the first time it is used, and
+ * none of them is in the startup budget. Only the buttons and this table are.
+ */
+const TOOLS: { [K in keyof ToolModules]: () => Promise<ToolModules[K]> } = {
+  info: () => import('./tools/info'),
+  search: () => import('./tools/search'),
+  measure: () => import('./tools/measure'),
+  track: () => import('./tools/import'),
+  sun: () => import('./tools/sun-tool'),
+  tour: () => import('./tools/tour'),
+  share: () => import('./tools/share'),
+  image: () => import('./tools/snapshot'),
+};
+/** The tools that have a button in the panel. */
+type ButtonTool = 'measure' | 'track' | 'sun' | 'tour' | 'share' | 'image';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
 /** Layers that are not in the style yet (buildings before z12) are skipped; they get the state when added. */
 function setVisibility(map: MlMap, layers: string[], visible: boolean): void {
   for (const id of layers) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
-}
-
-function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-}
-
-/** Popup wording for a `height_source` written by the pipeline (pipeline/06_fuse_heights.py). */
-const HEIGHT_SOURCE_LABEL: Record<string, StringKey> = {
-  'tlv-513-2019': 'sourceTlv',
-  osm: 'sourceOsm',
-  'osm-floors': 'sourceOsmFloors',
-};
-
-function buildingPopupHtml(f: MapGeoJSONFeature): string {
-  const p = f.properties ?? {};
-  const height = p.height != null ? Number(p.height) : null;
-  const floors = p.num_floors != null ? Number(p.num_floors) : null;
-  const error = p.height_error != null ? Number(p.height_error) : null;
-  const shown = height ?? (floors != null ? floors * METRES_PER_FLOOR : DEFAULT_BUILDING_HEIGHT_M);
-  const known = HEIGHT_SOURCE_LABEL[String(p.height_source)];
-  // Data built before the fusion step has no pipeline source; fall back to what the attributes imply.
-  const source = known ? t(known) : height != null ? t('measured') : floors != null ? t('fromFloors') : t('assumed');
-  const name = typeof p.name === 'string' ? p.name : t('building');
-  const rows = [
-    `<dt>${t('height')}</dt><dd>${shown.toFixed(1)} ${t('metres')}</dd>`,
-    floors != null ? `<dt>${t('floors')}</dt><dd>${floors}</dd>` : '',
-    `<dt>${t('heightSource')}</dt><dd>${source}</dd>`,
-    error != null && (height != null || floors != null) ? `<dt>${t('heightError')}</dt><dd>± ${error.toFixed(1)} ${t('metres')}</dd>` : '',
-  ].join('');
-  return `<div class="popup" dir="${getLang() === 'he' ? 'rtl' : 'ltr'}"><h3>${escapeHtml(name)}</h3><dl>${rows}</dl></div>`;
 }
 
 /**
@@ -57,6 +45,8 @@ async function renderOverlays(map: MlMap, base: PMTiles): Promise<void> {
     label.className = 'check';
     const input = document.createElement('input');
     input.type = 'checkbox';
+    // The share link reads and sets the layer toggles by this name (tools/viewstate.ts).
+    input.dataset.layer = overlay.id;
     input.addEventListener('change', () => setOverlay(map, overlay, input.checked));
     const text = document.createElement('span');
     text.textContent = t(overlay.label);
@@ -105,7 +95,57 @@ export function initUi(map: MlMap, base: PMTiles): void {
   applyLang();
   renderLegend();
   renderPresets(map);
-  renderOverlays(map, base).catch((e) => console.error('optional layers:', e));
+
+  const canvas = map.getCanvas();
+  const loaded = new Set<keyof ToolModules>();
+  const failed = (e: unknown): void => console.error('tool:', e);
+  let clickTaker: ((e: MapMouseEvent) => void) | null = null;
+  let addressTimer = 0;
+  const ctx: ToolContext = {
+    map,
+    tool<K extends keyof ToolModules>(name: K): Promise<ToolModules[K]> {
+      loaded.add(name);
+      return TOOLS[name]() as Promise<ToolModules[K]>;
+    },
+    isLoaded: (name) => loaded.has(name),
+    takeClicks(handler) {
+      clickTaker = handler;
+      canvas.style.cursor = handler ? 'crosshair' : '';
+    },
+    viewChanged() {
+      // One address write once the changes pause. Browsers allow about a hundred history writes in ten
+      // seconds, and MapLibre's own camera hash draws on the same allowance; a dragged sun slider would spend it.
+      clearTimeout(addressTimer);
+      addressTimer = window.setTimeout(() => void ctx.tool('share').then((share) => share.syncAddress(ctx)).catch(failed), 300);
+    },
+    showMap() {
+      if (!matchMedia('(max-width: 640px)').matches) return;
+      panel.hidden = true;
+      toggle.setAttribute('aria-expanded', 'false');
+    },
+  };
+
+  // An address that carries layers or a sun time (a shared link) is applied once the layer toggles exist.
+  const shared = /[?&](layers|sun)=/.test(location.search);
+  renderOverlays(map, base)
+    .catch((e) => console.error('optional layers:', e))
+    .then(() => (shared ? ctx.tool('share').then((share) => share.applyViewState(ctx)) : undefined))
+    .catch(failed);
+
+  $('tools').addEventListener('click', (e) => {
+    const name = (e.target as HTMLElement).closest<HTMLElement>('[data-tool]')?.dataset.tool as ButtonTool | undefined;
+    if (name) ctx.tool(name).then((tool) => tool.open(ctx)).catch(failed);
+  });
+  const searchInput = $<HTMLInputElement>('search-input');
+  searchInput.addEventListener(
+    'focus',
+    () => void ctx.tool('search').then((search) => search.attach(ctx, searchInput, $<HTMLUListElement>('search-results'))).catch(failed),
+    { once: true },
+  );
+  // Any change to a toggle rewrites the address, so the address bar is always a link to this view.
+  $('panel').addEventListener('change', (e) => {
+    if ((e.target as HTMLElement).dataset.layer) ctx.viewChanged();
+  });
 
   $('lang').addEventListener('click', () => {
     setLang(getLang() === 'he' ? 'en' : 'he');
@@ -159,7 +199,6 @@ export function initUi(map: MlMap, base: PMTiles): void {
   );
 
   const readout = $('readout');
-  const canvas = map.getCanvas();
   /** Buildings under a screen point; skipped (no query at all) where none can be drawn. */
   const buildingsAt = (point: PointLike): MapGeoJSONFeature[] =>
     buildingsBox.checked && map.getZoom() >= BUILDINGS_3D_MINZOOM && map.getLayer(QUERYABLE_BUILDING_LAYERS[0])
@@ -181,19 +220,19 @@ export function initUi(map: MlMap, base: PMTiles): void {
       const raw = map.queryTerrainElevation([p.lng, p.lat]);
       const elev = raw == null ? '' : ` · ${t('elevation')} ${Math.round(raw / exaggeration)} ${t('metres')}`;
       readout.textContent = `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}${elev}`;
-      canvas.style.cursor = buildingsAt([p.x, p.y]).length ? 'pointer' : '';
+      // While a tool is taking clicks (drawing a line) the cursor is its crosshair.
+      if (!clickTaker) canvas.style.cursor = buildingsAt([p.x, p.y]).length ? 'pointer' : '';
     });
   });
   map.on('mouseout', () => {
     pending = null;
     readout.textContent = '';
-    canvas.style.cursor = '';
+    if (!clickTaker) canvas.style.cursor = '';
   });
 
-  // One query for both building layers, so a click on a building part opens one popup, not two.
+  // A click goes to the tool that asked for clicks, else to click-for-info, which is fetched on the first click.
   map.on('click', (e) => {
-    const f = buildingsAt(e.point)[0];
-    if (!f) return;
-    new Popup({ maxWidth: '260px' }).setLngLat(e.lngLat).setHTML(buildingPopupHtml(f)).addTo(map);
+    if (clickTaker) clickTaker(e);
+    else ctx.tool('info').then((info) => info.showInfo(ctx, e)).catch(failed);
   });
 }

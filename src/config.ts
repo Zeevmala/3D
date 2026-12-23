@@ -16,6 +16,8 @@ export const BASE_TILES = `pmtiles://${BASE_ARCHIVE}/{z}/{x}/{y}`;
 export const WIDE_BOUNDS: [number, number, number, number] = [29.5, 26.8, 40.6, 35.8];
 /** Pipeline CONTEXT_BBOX: roads, waterways and the optional layers stay inside it. */
 export const DETAIL_BOUNDS: [number, number, number, number] = [33.95, 29.25, 36.15, 33.55];
+/** Address template of the terrain tiles: the map's DEM sources and the profile's own reader both use it. */
+export const TERRAIN_TILES = `${DATA_BASE}terrain/{z}/{x}/{y}.webp`;
 export const TERRAIN_TILE_SIZE = 512;
 export const TERRAIN_MINZOOM = 5;
 export const TERRAIN_MAXZOOM = 12;

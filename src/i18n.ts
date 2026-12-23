@@ -13,22 +13,20 @@ const STRINGS = {
   legendUnknown: { he: 'גובה לא ידוע (ברירת מחדל 9 מ׳)', en: 'Height unknown (9 m default)' },
   zoomHint: { he: 'מבנים בתלת־ממד מוצגים מזום 14', en: '3D buildings appear from zoom 14' },
   elevation: { he: 'גובה', en: 'Elevation' },
-  height: { he: 'גובה', en: 'Height' },
-  floors: { he: 'קומות', en: 'Floors' },
-  heightSource: { he: 'מקור הגובה', en: 'Height source' },
-  measured: { he: 'נתון מקור', en: 'from source data' },
-  sourceTlv: { he: 'מדידה, עיריית תל אביב-יפו (2019)', en: 'measured, Tel Aviv-Yafo Municipality (2019)' },
-  sourceOsm: { he: 'תגית גובה ב-OpenStreetMap', en: 'OpenStreetMap height tag' },
-  sourceOsmFloors: { he: 'מספר קומות ב-OpenStreetMap', en: 'OpenStreetMap floor count' },
-  heightError: { he: 'אי-ודאות משוערת', en: 'Expected error' },
   layers: { he: 'שכבות', en: 'Layers' },
   layerTrails: { he: 'שבילים מסומנים', en: 'Marked trails' },
   layerBike: { he: 'שבילי אופניים', en: 'Bike tracks' },
   layerForest: { he: 'שמורות יער', en: 'Forest reserves' },
   layerBasins: { he: 'תת-אגני ניקוז', en: 'Drainage sub-basins' },
-  fromFloors: { he: 'מחושב ממספר קומות', en: 'derived from floor count' },
-  assumed: { he: 'ברירת מחדל (אין נתון)', en: 'default (no data)' },
-  building: { he: 'מבנה', en: 'Building' },
+  search: { he: 'חיפוש מקום', en: 'Search for a place' },
+  tools: { he: 'כלים', en: 'Tools' },
+  toolMeasure: { he: 'מדידה וחתך', en: 'Measure & profile' },
+  toolTrack: { he: 'ייבוא מסלול', en: 'Import track' },
+  toolSun: { he: 'שמש', en: 'Sun' },
+  toolTour: { he: 'סיור', en: 'Tour' },
+  toolShare: { he: 'שיתוף', en: 'Share' },
+  toolImage: { he: 'שמירת תמונה', en: 'Save image' },
+  fullMap: { he: 'למפה המלאה ↗', en: 'Open the full map ↗' },
   toggleLang: { he: 'English', en: 'עברית' },
   panelToggle: { he: 'הצגת לוח הבקרה', en: 'Toggle control panel' },
   metres: { he: 'מ׳', en: 'm' },
@@ -60,5 +58,9 @@ export function applyLang(): void {
   });
   document.querySelectorAll<HTMLElement>('[data-i18n-label]').forEach((el) => {
     el.setAttribute('aria-label', t(el.dataset.i18nLabel as StringKey));
+  });
+  document.querySelectorAll<HTMLInputElement>('[data-i18n-placeholder]').forEach((el) => {
+    el.placeholder = t(el.dataset.i18nPlaceholder as StringKey);
+    el.setAttribute('aria-label', el.placeholder);
   });
 }
