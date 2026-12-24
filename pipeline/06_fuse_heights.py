@@ -107,7 +107,9 @@ class TlvIndex:
         """The most common offset (municipal minus Overture), in metres, and how many sampled footprints share it."""
         if not self.offsets:
             return {"sampled": self.sampled}
-        (east_bin, north_bin), n = self.offsets.most_common(1)[0]
+        # Spatial edge case: on a regular street grid the neighbour one plot away is as common as the building
+        # itself, so equal counts go to the smaller offset.
+        (east_bin, north_bin), n = max(self.offsets.items(), key=lambda kv: (kv[1], -math.hypot(*kv[0])))
         return {"sampled": self.sampled, "east_m": east_bin * ALIGN_BIN_M, "north_m": north_bin * ALIGN_BIN_M,
                 "bin_m": ALIGN_BIN_M, "share_of_sample": round(n / self.sampled, 3)}
 
@@ -233,6 +235,10 @@ def fuse_file(name: str, tlv: TlvIndex | None, report: dict) -> None:
     matched = overruled = 0
     residuals: dict[str, list[float]] = {"osm": [], "osm-floors": []}
     floor_pairs: list[tuple[int, float]] = []
+    # The same comparison on one-to-one pairs only: each footprint also covers at least 80% of the other.
+    residuals_1to1: dict[str, list[float]] = {"osm": [], "osm-floors": []}
+    floor_pairs_1to1: list[tuple[int, float]] = []
+    match_kind: Counter[str] = Counter()
     near_by_footprint: Counter[str] = Counter()
     matched_by_footprint: Counter[str] = Counter()
     with open(src, "rb") as fin, open(dst + ".part", "wb") as fout:
@@ -254,11 +260,24 @@ def fuse_file(name: str, tlv: TlvIndex | None, report: dict) -> None:
                     matched += 1
                     matched_by_footprint[footprint_source] += 1
                     if share >= CALIBRATION_MIN_SHARE:
+                        # Spatial edge case: a footprint lying inside a much larger municipal polygon (a low wing
+                        # of a tower block) takes that polygon's height. Such pairs are not one building seen twice.
+                        valid = footprint if footprint.is_valid else shapely.make_valid(footprint)
+                        back = valid.intersection(tlv.geoms[i]).area / tlv.geoms[i].area
+                        one_to_one = back >= CALIBRATION_MIN_SHARE
+                        match_kind["one to one" if one_to_one else "inside a larger municipal footprint"] += 1
                         if props.get("height") is not None:
                             residuals["osm"].append(float(props["height"]) - tlv_height)
+                            if one_to_one:
+                                residuals_1to1["osm"].append(float(props["height"]) - tlv_height)
                         if props.get("num_floors") is not None:
                             residuals["osm-floors"].append(float(props["num_floors"]) * METRES_PER_FLOOR - tlv_height)
                             floor_pairs.append((int(props["num_floors"]), tlv_height))
+                            if one_to_one:
+                                residuals_1to1["osm-floors"].append(float(props["num_floors"]) * METRES_PER_FLOOR - tlv_height)
+                                floor_pairs_1to1.append((int(props["num_floors"]), tlv_height))
+                    else:
+                        match_kind["covered by several municipal footprints"] += 1
                     if tlv.base[i] is not None:
                         props["tlv_base_elev"] = tlv.base[i]
                     if tlv.roof[i] is not None:
@@ -285,6 +304,9 @@ def fuse_file(name: str, tlv: TlvIndex | None, report: dict) -> None:
         report[name]["in_tlv_box_by_footprint_source"] = dict(near_by_footprint.most_common())
         report[name]["tlv_matched_by_footprint_source"] = dict(matched_by_footprint.most_common())
         report[name]["floors_to_height"] = floors_to_height(floor_pairs)
+        report[name]["match_kind"] = dict(match_kind.most_common())
+        report[name]["osm_minus_measured_one_to_one_m"] = {k: residual_stats(v) for k, v in residuals_1to1.items()}
+        report[name]["floors_to_height_one_to_one"] = floors_to_height(floor_pairs_1to1)
     print(f"{name}: {total:,} features; " + ", ".join(f"{k} {v:,}" for k, v in by_source.most_common()), flush=True)
 
 
