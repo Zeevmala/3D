@@ -84,6 +84,7 @@ pipeline/    builds the data, in this order
   06_fuse_heights.py       one height, height_source and height_error per building
   07_build_tiles.sh        tippecanoe -> base.pmtiles and buildings.pmtiles
   08_search_index.py       Hebrew and English place names -> public/search-index.json (committed to main)
+  build_data.sh            steps 01 and 03 to 07 in one go, with a report; what the "Build map data" workflow runs
 scripts/     pull-data.mjs for local development
 tests/       npm test (app) and python -m unittest discover -s tests -p "test_*.py" (pipeline)
 ```
@@ -108,6 +109,14 @@ Steps 03 to 05 each download one outside source into `data-work/sources/`. Skip 
 still works: the buildings keep their OpenStreetMap heights only, and the map offers a layer toggle only for
 the layers it finds in `base.pmtiles`. Step 03 reads the Tel Aviv-Yafo municipal map server; whether tiles
 derived from it are published is an open decision (see the roadmap).
+
+**Or let GitHub build it.** The "Build map data" workflow (`.github/workflows/data.yml`) runs
+`pipeline/build_data.sh` on GitHub's machines: everything above except the terrain. Start it from the Actions
+tab. Its `publish` field lists the optional sources allowed into the result (`trails`, `moag`, `tlv`; default
+`trails`); a source left out is still downloaded and measured, so the run's summary reports on it, but it is
+removed before the tiles are cut. The result is staged as one commit on top of `data`, on the branch named in
+the `branch` field (default `data-staging`). To publish it, fast-forward `data` to that branch and run the
+Pages workflow. On a pull request that touches the pipeline the workflow does a dry run and keeps nothing.
 
 Output goes to `public/data/`; commit it to the `data` branch to publish. The Overture release is
 pinned in `pipeline/config.py`.

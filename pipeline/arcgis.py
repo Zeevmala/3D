@@ -1,7 +1,13 @@
 """Read every feature of a public ArcGIS REST layer (MapServer or FeatureServer) as GeoJSON features.
 
-Standard library plus shapely only. The layer is read in Esri JSON, which every server version answers,
-by object id in fixed-size chunks, so the server's page limit (often 1,000 or 2,000) never truncates a read.
+The layer is read in Esri JSON, which every server version answers, by object id in fixed-size chunks, so
+the server's page limit (often 1,000 or 2,000) never truncates a read.
+
+CRS: geometry is asked for in the layer's own coordinate system and converted to WGS84 here, with PROJ.
+A server asked for WGS84 (outSR=4326) does not say which datum transformation it applied, if any, and a
+skipped one is a large error here: Israel TM Grid (EPSG:2039) is on the Israel 1993 datum, about 78 m from
+WGS84. Converting here makes the step explicit and the same for every server; 06_fuse_heights.py then
+checks the result against OpenStreetMap footprints.
 """
 from __future__ import annotations
 
@@ -13,6 +19,7 @@ import urllib.request
 from collections.abc import Iterator
 from typing import Any
 
+from rasterio.warp import transform as warp_transform
 from shapely.geometry import MultiPolygon, Polygon, mapping
 from shapely.geometry.polygon import orient
 
@@ -23,6 +30,8 @@ RETRIES = 5
 
 def request_json(url: str, params: dict[str, Any], timeout: float = 120.0) -> dict:
     """POST `params` (plus f=json) to `url` and return the decoded answer, retrying transient failures."""
+    # Service names can be Hebrew; a URL path has to be percent-encoded ASCII.
+    url = urllib.parse.quote(url, safe=":/?&=%")
     body = urllib.parse.urlencode({**params, "f": "json"}).encode()
     last: Exception | None = None
     for attempt in range(RETRIES):
@@ -52,6 +61,25 @@ def resolve_fields(info: dict, wanted: list[str]) -> dict[str, str]:
     if missing:
         raise KeyError(f"layer has no field(s) {missing}; it has {sorted(by_lower.values())}")
     return {w: by_lower[w.lower()] for w in wanted}
+
+
+def native_epsg(info: dict) -> int | None:
+    """EPSG code the layer is stored in, or None when the server describes it some other way (a custom WKT)."""
+    for sr in ((info.get("extent") or {}).get("spatialReference"), info.get("sourceSpatialReference")):
+        if sr and (sr.get("latestWkid") or sr.get("wkid")):
+            return int(sr.get("latestWkid") or sr["wkid"])
+    return None
+
+
+def rings_to_wgs84(rings: list[list[list[float]]], epsg: int) -> list[list[list[float]]]:
+    """Convert rings from EPSG:`epsg` to WGS84 lon/lat (EPSG:4326), datum shift included."""
+    if epsg == 4326:
+        return rings
+    out = []
+    for ring in rings:
+        lons, lats = warp_transform(f"EPSG:{epsg}", "EPSG:4326", [p[0] for p in ring], [p[1] for p in ring])
+        out.append([[lon, lat] for lon, lat in zip(lons, lats)])
+    return out
 
 
 def _signed_area(ring: list[list[float]]) -> float:
@@ -93,26 +121,26 @@ def esri_polygon_to_geojson(rings: list[list[list[float]]]) -> dict | None:
 
 def fetch_layer(layer_url: str, out_fields: list[str] | None = None, where: str = "1=1",
                 pause: float = 0.2) -> Iterator[dict]:
-    """Yield every polygon feature of the layer as a GeoJSON Feature in EPSG:4326 (lon, lat).
-
-    CRS: the server reprojects to WGS84 on request (outSR=4326), whatever the layer is stored in
-    (Israeli layers are usually EPSG:2039, Israel TM Grid).
-    """
+    """Yield every polygon feature of the layer as a GeoJSON Feature in EPSG:4326 (lon, lat)."""
     info = layer_info(layer_url)
     oid_field = info.get("objectIdField") or next(
         (f["name"] for f in info.get("fields") or [] if f.get("type") == "esriFieldTypeOID"), "OBJECTID")
+    epsg = native_epsg(info)
+    if epsg is None:
+        print(f"warning: {layer_url} names no EPSG code; trusting the server's own conversion to WGS84", flush=True)
     ids = sorted(request_json(f"{layer_url}/query", {"where": where, "returnIdsOnly": "true"}).get("objectIds") or [])
     fields = ",".join(out_fields) if out_fields else "*"
     for start in range(0, len(ids), CHUNK):
         chunk = ids[start:start + CHUNK]
-        answer = request_json(f"{layer_url}/query", {
-            "objectIds": ",".join(map(str, chunk)),
-            "outFields": fields,
-            "outSR": "4326",
-            "returnGeometry": "true",
-        })
+        query = {"objectIds": ",".join(map(str, chunk)), "outFields": fields, "returnGeometry": "true"}
+        # CRS: native coordinates out (outSR = the layer's own), converted here. See the module note.
+        query["outSR"] = str(epsg) if epsg is not None else "4326"
+        answer = request_json(f"{layer_url}/query", query)
         for feat in answer.get("features") or []:
-            geometry = esri_polygon_to_geojson((feat.get("geometry") or {}).get("rings") or [])
+            rings = (feat.get("geometry") or {}).get("rings") or []
+            if epsg is not None:
+                rings = rings_to_wgs84(rings, epsg)
+            geometry = esri_polygon_to_geojson(rings)
             if geometry is None:
                 continue
             props = dict(feat.get("attributes") or {})

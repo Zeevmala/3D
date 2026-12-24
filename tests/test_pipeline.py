@@ -27,6 +27,7 @@ arcgis = load("arcgis.py")
 tlv = load("03_tlv_heights.py")
 trails = load("05_marked_trails.py")
 fusion = load("06_fuse_heights.py")
+build_report = load("build_report.py")
 search = load("08_search_index.py")
 
 from shapely.geometry import box, mapping, shape  # noqa: E402
@@ -59,6 +60,22 @@ class EsriPolygons(unittest.TestCase):
     def test_degenerate_rings_give_nothing(self):
         self.assertIsNone(arcgis.esri_polygon_to_geojson([[[0, 0], [1, 1]]]))
         self.assertIsNone(arcgis.esri_polygon_to_geojson([]))
+
+    def test_israel_grid_is_converted_with_its_datum_shift(self):
+        import math
+        # The projection origin of Israel TM Grid (EPSG:2039), in grid metres and in Israel 1993 latitude and longitude.
+        x0, y0, lon_1993, lat_1993 = 219529.584, 626907.39, 35.2045169444444, 31.7343936111111
+        (ring,) = arcgis.rings_to_wgs84([[[x0, y0], [x0 + 100.0, y0]]], 2039)
+        east = (ring[0][0] - lon_1993) * 111_320.0 * math.cos(math.radians(lat_1993))
+        north = (ring[0][1] - lat_1993) * 110_574.0
+        # WGS84 is not Israel 1993: the same spot differs by about 78 m. No shift means the datum step was skipped.
+        self.assertTrue(60 < math.hypot(east, north) < 95, (east, north))
+        self.assertEqual(arcgis.rings_to_wgs84([[[35.0, 32.0]]], 4326), [[[35.0, 32.0]]])
+
+    def test_the_layers_own_coordinate_system_is_found(self):
+        self.assertEqual(arcgis.native_epsg({"extent": {"spatialReference": {"wkid": 102100, "latestWkid": 3857}}}), 3857)
+        self.assertEqual(arcgis.native_epsg({"sourceSpatialReference": {"wkid": 2039}}), 2039)
+        self.assertIsNone(arcgis.native_epsg({"extent": {"spatialReference": {"wkt": "PROJCS[...]"}}}))
 
     def test_field_names_are_matched_without_regard_to_case(self):
         info = {"fields": [{"name": "MAX_HEIGHT"}, {"name": "Min_Height"}]}
@@ -144,6 +161,23 @@ class Fusion(unittest.TestCase):
         out = fusion.fuse({"height": 0, "num_floors": 3})
         self.assertEqual(out["height_source"], "osm-floors")
 
+    def test_coverage_is_banded(self):
+        self.assertEqual([fusion.coverage_band(v) for v in (0.0, 0.09, 0.1, 0.49, 0.5, 0.8, 1.3)],
+                         ["under 10%", "under 10%", "10 to 50%", "10 to 50%", "50 to 80%", "80% and over", "80% and over"])
+
+    def test_residuals_are_summarised_with_percentiles(self):
+        stats = fusion.residual_stats([float(v) for v in range(-10, 11)])
+        self.assertEqual((stats["n"], stats["median"], stats["p25"], stats["p75"], stats["p5"], stats["p95"]), (21, 0.0, -5.0, 5.0, -9.0, 9.0))
+        self.assertEqual(fusion.residual_stats([]), {"n": 0})
+
+    def test_a_floor_is_measured_in_metres(self):
+        # 30 buildings each of 2, 4 and 8 floors at exactly 3.5 m a floor plus 4 m of roof structure, and one gross mismatch.
+        pairs = [(f, 3.5 * f + 4.0) for f in (2, 4, 8) for _ in range(30)] + [(1, 120.0)]
+        out = fusion.floors_to_height(pairs)
+        self.assertEqual(out["median_height_by_floors"], {"2": {"n": 30, "median_m": 11.0}, "4": {"n": 30, "median_m": 18.0}, "8": {"n": 30, "median_m": 32.0}})
+        self.assertEqual(out["fit"], {"n": 90, "slope_m_per_floor": 3.5, "intercept_m": 4.0})
+        self.assertNotIn("fit", fusion.floors_to_height([(3, 10.0)] * 5))
+
     def test_heights_move_by_overlap(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "tlv.geojsonl")
@@ -162,6 +196,27 @@ class Fusion(unittest.TestCase):
         self.assertIsNone(index.match(box(50, 50, 51, 51)))
         self.assertTrue(index.near(3, 3))
         self.assertFalse(index.near(200, 3))
+
+    def test_a_shift_between_the_layers_is_found(self):
+        import math
+        lat = 32.07
+        deg_e, deg_n = 1 / (111_320.0 * math.cos(math.radians(lat))), 1 / 110_574.0   # one metre in degrees
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "tlv.geojsonl")
+            with open(path, "w", encoding="utf-8") as f:
+                for k in range(40):
+                    # Municipal footprints on an irregular street, every one 40 m east and 24 m south of its twin.
+                    x, y = 34.78 + (k * 37 % 400) * deg_e + 40 * deg_e, lat + (k * 53 % 300) * deg_n - 24 * deg_n
+                    f.write(json.dumps({"type": "Feature", "properties": {"height": 10.0},
+                                        "geometry": mapping(box(x, y, x + 10 * deg_e, y + 10 * deg_n))}) + "\n")
+            index = fusion.TlvIndex(path)
+        for k in range(40):
+            x, y = 34.78 + (k * 37 % 400) * deg_e, lat + (k * 53 % 300) * deg_n
+            index.sample_offsets(box(x, y, x + 10 * deg_e, y + 10 * deg_n))
+        found = index.alignment()
+        self.assertEqual((found["east_m"], found["north_m"]), (40.0, -24.0))
+        self.assertEqual(found["sampled"], 40)
+        self.assertGreaterEqual(found["share_of_sample"], 1.0)
 
 
 class SearchIndex(unittest.TestCase):
@@ -210,6 +265,26 @@ class SearchIndex(unittest.TestCase):
             self.division("x", subtype="country"),
         ]
         self.assertEqual([p[1] for p in search.build(rows)], ["City A", "City B", "Town", "Village", "Amman"])
+
+
+class ArchiveHeader(unittest.TestCase):
+    def test_metadata_is_read_from_a_pmtiles_header(self):
+        import gzip
+        import struct
+        meta = gzip.compress(json.dumps({"attribution": "x", "vector_layers": [{"id": "roads", "minzoom": 6, "maxzoom": 14}]}).encode())
+        header = bytearray(127)
+        header[:8] = b"PMTiles\x03"
+        struct.pack_into("<QQ", header, 24, 127, len(meta))   # metadata offset and length
+        header[97], header[100], header[101] = 2, 5, 14        # gzip, min zoom, max zoom
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "a.pmtiles")
+            with open(path, "wb") as f:
+                f.write(bytes(header) + meta)
+            self.assertEqual(build_report.archive_metadata(path), (5, 14, {"attribution": "x", "vector_layers": [{"id": "roads", "minzoom": 6, "maxzoom": 14}]}))
+            with open(path, "wb") as f:
+                f.write(b"not an archive" + bytes(200))
+            with self.assertRaises(ValueError):
+                build_report.archive_metadata(path)
 
 
 if __name__ == "__main__":

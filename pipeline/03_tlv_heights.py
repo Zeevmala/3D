@@ -49,7 +49,7 @@ def main() -> None:
     os.makedirs(SOURCES_DIR, exist_ok=True)
     out_path = os.path.join(SOURCES_DIR, "tlv_buildings.geojsonl")
     names = resolve_fields(layer_info(TLV_BUILDINGS_URL), ["max_height", "min_height"])
-    read = kept = 0
+    read = kept = no_elevation = 0
     with open(out_path + ".part", "wb") as out:
         for feature in fetch_layer(TLV_BUILDINGS_URL, out_fields=list(names.values())):
             read += 1
@@ -57,12 +57,17 @@ def main() -> None:
             if slim is not None:
                 out.write(orjson.dumps(slim) + b"\n")
                 kept += 1
+            elif feature["properties"].get(names["max_height"]) is None or feature["properties"].get(names["min_height"]) is None:
+                no_elevation += 1
             if read % 5000 == 0:
                 print(f"  {read:,} read, {kept:,} kept", flush=True)
     if kept == 0:
         sys.exit("no record carried both elevations; check the field names against the layer")
     os.replace(out_path + ".part", out_path)
+    lo, hi = TLV_HEIGHT_RANGE_M
     print(f"Tel Aviv layer 513: {read:,} records, {kept:,} with a measured height -> {out_path}")
+    print(f"  left out: {no_elevation:,} with no roof or base elevation, "
+          f"{read - kept - no_elevation:,} with a height outside {lo:g} to {hi:g} m")
 
 
 if __name__ == "__main__":
