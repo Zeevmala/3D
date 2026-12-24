@@ -26,6 +26,10 @@ export const FIRST_LABEL_LAYER = 'label-hood';
 /** Zoom at which the 3D extrusions start (the flat footprints start one level earlier). */
 export const BUILDINGS_3D_MINZOOM = 14;
 
+/** The three.js close-up tier (closeup/): its layer, and the zoom at which it takes over from the extrusions. */
+export const CLOSEUP_LAYER = 'closeup-buildings';
+export const CLOSEUP_MINZOOM = 15;
+
 /** Height ramp stops shared with the legend. Sequential, light to dark, single hue family. */
 export const HEIGHT_RAMP: [number, string][] = [
   [0, '#f3e3c3'],

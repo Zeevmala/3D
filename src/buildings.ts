@@ -1,5 +1,6 @@
 import type { Map as MlMap } from 'maplibre-gl';
-import { buildingLayers, buildingsSource, FIRST_LABEL_LAYER } from './style';
+import { buildingLayers, buildingsSource, CLOSEUP_MINZOOM, FIRST_LABEL_LAYER } from './style';
+import type { TileLoader } from './tiles';
 
 export const BUILDINGS_SOURCE_ID = 'buildings';
 /** One level before the flat footprints appear (z13), so the archive header is in hand on arrival. */
@@ -19,6 +20,17 @@ export function addBuildingsWhenNeeded(map: MlMap, onAdded: () => void): void {
     map.addSource(BUILDINGS_SOURCE_ID, buildingsSource());
     for (const layer of buildingLayers()) map.addLayer(layer, FIRST_LABEL_LAYER);
     onAdded();
+  };
+  map.on('zoom', check);
+  check();
+}
+
+/** Fetch and start the close-up tier (closeup/) the first time the camera comes near enough. It is a separate download. */
+export function addCloseupWhenNeeded(map: MlMap, loader: TileLoader): void {
+  const check = (): void => {
+    if (map.getZoom() < CLOSEUP_MINZOOM || !map.getSource(BUILDINGS_SOURCE_ID)) return;
+    map.off('zoom', check);
+    import('./closeup').then(({ startCloseup }) => startCloseup(map, loader)).catch((e) => console.error('close-up:', e));
   };
   map.on('zoom', check);
   check();
