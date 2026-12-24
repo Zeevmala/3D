@@ -4,9 +4,10 @@ The layer is read in Esri JSON, which every server version answers, by object id
 the server's page limit (often 1,000 or 2,000) never truncates a read.
 
 CRS: geometry is asked for in the layer's own coordinate system and converted to WGS84 here, with PROJ.
-Asking the server for WGS84 (outSR=4326) is not safe: an ArcGIS map server that is given no datum
-transformation reprojects the grid but skips the datum shift. For Israel TM Grid (EPSG:2039, Israel 1993
-datum) that puts every footprint about 78 m away from where it stands, enough to break any overlap join.
+A server asked for WGS84 (outSR=4326) does not say which datum transformation it applied, if any, and a
+skipped one is a large error here: Israel TM Grid (EPSG:2039) is on the Israel 1993 datum, about 78 m from
+WGS84. Converting here makes the step explicit and the same for every server; 06_fuse_heights.py then
+checks the result against OpenStreetMap footprints.
 """
 from __future__ import annotations
 

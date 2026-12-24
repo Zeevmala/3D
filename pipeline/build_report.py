@@ -66,14 +66,39 @@ def heights() -> None:
         if shift > 1.5 * a["bin_m"]:
             print(f"\n**Warning:** the layers are {shift:.0f} m apart. Check the coordinate conversion before trusting any match.")
         print()
-    print("OpenStreetMap value minus measured height, on footprints covered at least 80% by one municipal footprint:\n")
-    print("| OpenStreetMap value | buildings | median (m) | mean absolute error (m) | RMSE (m) |\n|---|---|---|---|---|")
+    if report.get("tlv_height_percentiles_m"):
+        q = report["tlv_height_percentiles_m"]
+        print("Measured heights themselves (m): " + ", ".join(f"{k} {v:g}" for k, v in q.items()) + ".\n")
+    if b.get("tlv_matched_by_footprint_source"):
+        print("| footprints from | inside the municipal layer's bounding box | took a municipal match |\n|---|---|---|")
+        for source, n in b["in_tlv_box_by_footprint_source"].items():
+            print(f"| {source} | {n:,} | {b['tlv_matched_by_footprint_source'].get(source, 0):,} |")
+        print("\nThe bounding box includes neighbouring towns, which the municipal layer does not cover.\n")
+    if report.get("tlv_coverage_of_touching_footprints"):
+        cov = report["tlv_coverage_of_touching_footprints"]
+        print("Overture footprints that touch a municipal footprint, by how much of them the municipal layer covers "
+              "(a match needs 50%): " + ", ".join(f"{k}: {v:,}" for k, v in cov.items()) + ".")
+        print(f"Municipal footprints that gave their height to at least one building: {report['tlv_footprints_used']:,} "
+              f"of {report['tlv_footprints']:,}.\n")
+    print("OpenStreetMap value minus measured height, on footprints covered at least 80% by one municipal footprint.")
+    print("The median and the 25th to 75th percentiles describe the typical building; a few gross mismatches drive the RMSE.\n")
+    print("| OpenStreetMap value | buildings | 5% | 25% | median | 75% | 95% | mean absolute error | RMSE |\n|---|---|---|---|---|---|---|---|---|")
     for source, s in b["osm_minus_measured_m"].items():
         if s["n"]:
-            print(f"| {source} | {s['n']:,} | {s['median']:+.2f} | {s['mae']:.2f} | {s['rmse']:.2f} |")
+            print(f"| {source} | {s['n']:,} | {s['p5']:+.1f} | {s['p25']:+.1f} | {s['median']:+.1f} | {s['p75']:+.1f} | {s['p95']:+.1f} | {s['mae']:.1f} | {s['rmse']:.1f} |")
         else:
-            print(f"| {source} | 0 | | | |")
-
+            print(f"| {source} | 0 | | | | | | | |")
+    f2h = b.get("floors_to_height") or {}
+    if f2h.get("median_height_by_floors"):
+        print("\nWhat a floor count is worth, measured (groups of at least 20 buildings):\n")
+        print("| floors | buildings | median measured height (m) | metres per floor |\n|---|---|---|---|")
+        for floors, g in f2h["median_height_by_floors"].items():
+            per = f"{g['median_m'] / int(floors):.1f}" if int(floors) > 0 else ""
+            print(f"| {floors} | {g['n']:,} | {g['median_m']:g} | {per} |")
+    if f2h.get("fit"):
+        fit = f2h["fit"]
+        print(f"\nStraight-line fit on {fit['n']:,} buildings with 2 to 6 m per floor: "
+              f"height = {fit['slope_m_per_floor']:g} x floors + {fit['intercept_m']:g} m.")
 
 if __name__ == "__main__":
     if len(sys.argv) >= 3 and sys.argv[1] == "archives":

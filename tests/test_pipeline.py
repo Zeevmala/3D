@@ -161,6 +161,23 @@ class Fusion(unittest.TestCase):
         out = fusion.fuse({"height": 0, "num_floors": 3})
         self.assertEqual(out["height_source"], "osm-floors")
 
+    def test_coverage_is_banded(self):
+        self.assertEqual([fusion.coverage_band(v) for v in (0.0, 0.09, 0.1, 0.49, 0.5, 0.8, 1.3)],
+                         ["under 10%", "under 10%", "10 to 50%", "10 to 50%", "50 to 80%", "80% and over", "80% and over"])
+
+    def test_residuals_are_summarised_with_percentiles(self):
+        stats = fusion.residual_stats([float(v) for v in range(-10, 11)])
+        self.assertEqual((stats["n"], stats["median"], stats["p25"], stats["p75"], stats["p5"], stats["p95"]), (21, 0.0, -5.0, 5.0, -9.0, 9.0))
+        self.assertEqual(fusion.residual_stats([]), {"n": 0})
+
+    def test_a_floor_is_measured_in_metres(self):
+        # 30 buildings each of 2, 4 and 8 floors at exactly 3.5 m a floor plus 4 m of roof structure, and one gross mismatch.
+        pairs = [(f, 3.5 * f + 4.0) for f in (2, 4, 8) for _ in range(30)] + [(1, 120.0)]
+        out = fusion.floors_to_height(pairs)
+        self.assertEqual(out["median_height_by_floors"], {"2": {"n": 30, "median_m": 11.0}, "4": {"n": 30, "median_m": 18.0}, "8": {"n": 30, "median_m": 32.0}})
+        self.assertEqual(out["fit"], {"n": 90, "slope_m_per_floor": 3.5, "intercept_m": 4.0})
+        self.assertNotIn("fit", fusion.floors_to_height([(3, 10.0)] * 5))
+
     def test_heights_move_by_overlap(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "tlv.geojsonl")

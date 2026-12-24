@@ -73,12 +73,17 @@ class TlvIndex:
                 self.base.append(p.get("base_elev"))
                 self.roof.append(p.get("roof_elev"))
         self.geoms = geoms
+        ordered = sorted(self.heights)
+        self.height_percentiles = {f"p{q}": round(percentile(ordered, q), 1) for q in (5, 25, 50, 75, 95, 99)} if ordered else {}
         self.tree = STRtree(geoms)
         self.bounds = shapely.total_bounds(geoms)  # minx, miny, maxx, maxy (lon/lat)
         self.centres = shapely.centroid(geoms)
         self.centre_tree = STRtree(self.centres)
         self.offsets: Counter[tuple[int, int]] = Counter()
         self.sampled = 0
+        # How much of each Overture footprint the municipal layer covers, and which municipal footprints were used.
+        self.coverage: Counter[str] = Counter()
+        self.used: set[int] = set()
 
     def sample_offsets(self, footprint) -> None:
         """Add the offsets from this footprint's centre to every municipal centre nearby (alignment check).
@@ -127,9 +132,20 @@ class TlvIndex:
             total += share
             if share > best:
                 best_i, best = int(i), share
-        if best_i < 0 or total < TLV_MIN_OVERLAP:
+        if best_i < 0:
             return None
+        self.coverage[coverage_band(total)] += 1
+        if total < TLV_MIN_OVERLAP:
+            return None
+        self.used.add(best_i)
         return best_i, best, min(total, 1.0)
+
+
+COVERAGE_BANDS = ((0.1, "under 10%"), (0.5, "10 to 50%"), (0.8, "50 to 80%"), (math.inf, "80% and over"))
+
+
+def coverage_band(share: float) -> str:
+    return next(label for limit, label in COVERAGE_BANDS if share < limit)
 
 
 def fuse(props: dict, tlv_height: float | None = None) -> dict:
@@ -160,15 +176,54 @@ def first_coordinate(geometry: dict) -> tuple[float, float]:
     return c[0], c[1]
 
 
+def percentile(ordered: list[float], q: float) -> float:
+    """The q-th percentile (0 to 100) of an already sorted list, by linear interpolation."""
+    k = (len(ordered) - 1) * q / 100
+    lo, hi = math.floor(k), math.ceil(k)
+    return ordered[lo] + (ordered[hi] - ordered[lo]) * (k - lo)
+
+
 def residual_stats(values: list[float]) -> dict:
+    """Summary of (OpenStreetMap value minus measured height). The median and the percentiles describe the
+    typical building; the RMSE is dominated by the few gross mismatches, so read the two together."""
     if not values:
         return {"n": 0}
+    ordered = sorted(values)
     return {
         "n": len(values),
         "median": round(statistics.median(values), 2),
+        "p5": round(percentile(ordered, 5), 2),
+        "p25": round(percentile(ordered, 25), 2),
+        "p75": round(percentile(ordered, 75), 2),
+        "p95": round(percentile(ordered, 95), 2),
         "mae": round(sum(abs(v) for v in values) / len(values), 2),
         "rmse": round(math.sqrt(sum(v * v for v in values) / len(values)), 2),
     }
+
+
+# A group smaller than this is not reported: a median over a handful of buildings would describe single buildings.
+MIN_GROUP = 20
+
+
+def floors_to_height(pairs: list[tuple[int, float]]) -> dict:
+    """What a floor count is worth in metres, measured: the median measured height for each floor count,
+    and the straight line height = slope * floors + intercept fitted by least squares.
+
+    The line is fitted to buildings whose measured height lies between 2 and 6 m per floor. Outside that the
+    pair is not one building seen twice (a tower mapped with a podium's floor count, a building replaced
+    since), and a least-squares fit follows such outliers because it squares every miss.
+    """
+    by_floors: dict[int, list[float]] = {}
+    for floors, height in pairs:
+        by_floors.setdefault(floors, []).append(height)
+    table = {str(f): {"n": len(h), "median_m": round(statistics.median(h), 1)}
+             for f, h in sorted(by_floors.items()) if len(h) >= MIN_GROUP}
+    sane = [(f, h) for f, h in pairs if f > 0 and 2.0 <= h / f <= 6.0]
+    out: dict = {"pairs": len(pairs), "median_height_by_floors": table}
+    if len(sane) >= MIN_GROUP and len({f for f, _ in sane}) > 1:
+        slope, intercept = statistics.linear_regression([f for f, _ in sane], [h for _, h in sane])
+        out["fit"] = {"n": len(sane), "slope_m_per_floor": round(slope, 2), "intercept_m": round(intercept, 2)}
+    return out
 
 
 def fuse_file(name: str, tlv: TlvIndex | None, report: dict) -> None:
@@ -177,6 +232,9 @@ def fuse_file(name: str, tlv: TlvIndex | None, report: dict) -> None:
     by_source: Counter[str] = Counter()
     matched = overruled = 0
     residuals: dict[str, list[float]] = {"osm": [], "osm-floors": []}
+    floor_pairs: list[tuple[int, float]] = []
+    near_by_footprint: Counter[str] = Counter()
+    matched_by_footprint: Counter[str] = Counter()
     with open(src, "rb") as fin, open(dst + ".part", "wb") as fout:
         for line in fin:
             feat = orjson.loads(line)
@@ -188,15 +246,19 @@ def fuse_file(name: str, tlv: TlvIndex | None, report: dict) -> None:
                 if props.get("footprint_source") == "OpenStreetMap":
                     tlv.sample_offsets(footprint)
                 hit = tlv.match(footprint)
+                footprint_source = props.get("footprint_source") or "unknown"
+                near_by_footprint[footprint_source] += 1
                 if hit is not None:
                     i, share, _total = hit
                     tlv_height = tlv.heights[i]
                     matched += 1
+                    matched_by_footprint[footprint_source] += 1
                     if share >= CALIBRATION_MIN_SHARE:
                         if props.get("height") is not None:
                             residuals["osm"].append(float(props["height"]) - tlv_height)
                         if props.get("num_floors") is not None:
                             residuals["osm-floors"].append(float(props["num_floors"]) * METRES_PER_FLOOR - tlv_height)
+                            floor_pairs.append((int(props["num_floors"]), tlv_height))
                     if tlv.base[i] is not None:
                         props["tlv_base_elev"] = tlv.base[i]
                     if tlv.roof[i] is not None:
@@ -218,6 +280,11 @@ def fuse_file(name: str, tlv: TlvIndex | None, report: dict) -> None:
         "tlv_matched_but_outranked": overruled,
         "osm_minus_measured_m": {k: residual_stats(v) for k, v in residuals.items()},
     }
+    if tlv is not None:
+        # "Near" is the bounding box of the municipal layer plus a margin, so it includes neighbouring towns.
+        report[name]["in_tlv_box_by_footprint_source"] = dict(near_by_footprint.most_common())
+        report[name]["tlv_matched_by_footprint_source"] = dict(matched_by_footprint.most_common())
+        report[name]["floors_to_height"] = floors_to_height(floor_pairs)
     print(f"{name}: {total:,} features; " + ", ".join(f"{k} {v:,}" for k, v in by_source.most_common()), flush=True)
 
 
@@ -232,6 +299,9 @@ def main() -> None:
     fuse_file("buildings", tlv, report)
     if tlv is not None:
         report["alignment"] = tlv.alignment()
+        report["tlv_height_percentiles_m"] = tlv.height_percentiles
+        report["tlv_coverage_of_touching_footprints"] = {label: tlv.coverage.get(label, 0) for _, label in COVERAGE_BANDS}
+        report["tlv_footprints_used"] = len(tlv.used)
     # Parts are OSM's own 3D modelling (a tower on its podium); a single measured height would flatten them.
     fuse_file("building_parts", None, report)
     with open(os.path.join(WORK_DIR, "heights_report.json"), "w", encoding="utf-8") as f:
