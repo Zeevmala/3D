@@ -37,6 +37,17 @@ async function check(name, view) {
   const gpu = await page.evaluate(() => { const m = window.__glMeter; return { gpuMb: Math.round((m.bufferBytes + m.textureBytes + m.renderbufferBytes) / 1e6) }; });
   Object.assign(values, gpu);
   await page.screenshot({ path: join(shots, `${name}.png`) });
+  // The picture shown first is laid out for a camera worked out in index.html; the map must open with that very one.
+  if (!view.hash) {
+    values.openingOffPx = await page.evaluate(() => {
+      const [zoom, x, y] = document.documentElement.dataset.opening.split(',').map(Number);
+      const px = 512 * 2 ** map.getZoom();
+      const { lng, lat } = map.getCenter();
+      const own = [(lng + 180) / 360, 0.5 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI / 2];
+      // Middle of the view, and what a zoom difference does at its side.
+      return Math.round(Math.hypot((x / 512 - own[0]) * px, (y / 512 - own[1]) * px) + Math.abs(2 ** (zoom - map.getZoom()) - 1) * innerWidth / 2);
+    });
+  }
   if (view.city) {
     // The picture must change when the buildings are switched off, or no building was in it.
     values.buildingShare = await page.evaluate(async () => {

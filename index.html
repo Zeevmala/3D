@@ -16,10 +16,35 @@
       // A picture of the opening view, made by scripts/make-poster.mjs, on screen until the map can take its place.
       // A link to another view has a # in its address, and there is no picture of that.
       if (!location.hash) {
+        const q = new URLSearchParams(location.search);
+        const [w, h] = [innerWidth, innerHeight];
+        // The camera main.ts will open with: the country between its paddings, inside the map's bounds. World pixels
+        // at zoom 0, 512 for the whole earth. The render check fails if the two part ways.
+        const X = (lng) => ((lng + 180) / 360) * 512;
+        const Y = (lat) => 256 - (Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) * 256;
+        const beside = w > 640 && q.get('embed') !== '1' ? (q.get('lang') === 'he' ? -145 : 145) : 0;
+        const [north, south] = [Y(33.35), Y(29.45)];
+        const [west, east] = [X(29.5), X(40.6)];
+        const fit = Math.min((h - 140) / (south - north), (w - 60 - 2 * Math.abs(beside)) / (X(35.9) - X(34.2)));
+        const scale = Math.max(32, w / (east - west), fit);
+        const half = w / 2 / scale;
+        const x = Math.min(east - half, Math.max(west + half, X(35.05) - beside / fit));
+        const y = (north + south) / 2 + 40 / fit;
+        document.documentElement.dataset.opening = [Math.log2(scale), x, y].join();
+        // Both show the same ground at the same tilt, so one projective transform turns the picture's view into this
+        // window's: from picture to ground (camera 1200 px away, zoom 6.8 at 35.05, 31.1), and from ground to window.
+        const [sin, cos, d0, d, s0] = [Math.sin((35 * Math.PI) / 180), Math.cos((35 * Math.PI) / 180), 1200, 1.5 * h, 2 ** 6.8];
+        const turn = (px, py, pw) => {
+          const t = (pw + (sin * py) / (cos * d0)) / d0;
+          const u = scale * (px / d0 / s0 + (X(35.05) - x) * t);
+          const v = scale * (py / (cos * d0) / s0 + (Y(31.1) - y) * t);
+          return [d * u, cos * d * v, 0, d * t - sin * v];
+        };
         const poster = new Image();
         poster.id = 'poster';
         poster.alt = '';
         poster.fetchPriority = 'high';
+        poster.style.transform = `translate(-50%, -50%) matrix3d(${[...turn(1, 0, 0), ...turn(0, 1, 0), 0, 0, 1, 0, ...turn(0, 0, 1)].map((n) => n.toFixed(9))})`;
         poster.src = 'poster-home.webp';
         document.getElementById('map').after(poster);
       }

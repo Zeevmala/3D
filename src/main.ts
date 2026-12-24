@@ -34,10 +34,11 @@ function main(): void {
   // Extra bottom padding: the fit is computed for a top-down view, and pitch pushes the south edge off-screen.
   const padding = { top: 30, bottom: 110, left: getLang() === 'he' ? 30 : panelPad, right: getLang() === 'he' ? panelPad : 30 };
 
+  // Asked before the map exists: with `hash: true` it writes its own # into the address as it is made.
+  const linked = location.hash.length > 1;
   const map = new MlMap({
     container: 'map',
     style: buildStyle(getLang()),
-    // public/poster-home.webp is a picture from this camera; after a change: npm run poster.
     center: [35.05, 31.4],
     zoom: 6.8,
     pitch: 35,
@@ -60,7 +61,8 @@ function main(): void {
   map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
 
   // A shared link (URL hash) wins; otherwise frame the whole country.
-  if (!location.hash) map.fitBounds(COUNTRY_BOUNDS, { padding, pitch: 35, duration: 0 });
+  // index.html works the same view out for the picture it shows first.
+  if (!linked) map.fitBounds(COUNTRY_BOUNDS, { padding, pitch: 35, duration: 0 });
 
   if (embed) {
     const link = document.getElementById('full-map') as HTMLAnchorElement;

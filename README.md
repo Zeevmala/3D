@@ -207,7 +207,8 @@ of quality reaches it at the next load.
 fetched on arrival at zoom 15. Names in the road tiles would let the sign cover the country.
 
 **A picture comes first.** `index.html` shows `public/poster-home.webp`, taken from the opening camera, until the map can
-take its place. A link to another view has none.
+take its place. The opening camera depends on the window, so the page works it out ahead of the map and lays the picture
+over it with one projective transform; the render check fails if the two differ. A link to another view has no picture.
 
 **The pan limit is also a zoom limit.** MapLibre keeps the viewport inside `maxBounds`, so a tight
 box around a tall, narrow country stops a wide screen from zooming out far enough. That is the

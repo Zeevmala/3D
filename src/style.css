@@ -19,15 +19,12 @@
 html, body { height: 100%; margin: 0; }
 #map { position: fixed; inset: 0; background: #e4dcc6; }
 
-/* Drawn from the opening camera (main.ts): the same place in the middle and the same scale. The map zooms in on
-   windows wider than 1,564 px, because it may not show past its bounds; the picture grows along. */
+/* index.html lays it over the view the map will open with. */
 #poster {
   position: fixed;
   top: 50%;
   left: 50%;
-  width: max(1760px, 112.6vw);
   max-width: none;
-  transform: translate(-50%, -50%);
   pointer-events: none;
   z-index: 1;
   transition: opacity 0.4s;
