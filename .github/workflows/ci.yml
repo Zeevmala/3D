@@ -13,8 +13,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
-      - run: npm run build
+      # The gate (.factory/check.sh): unit tests, then typecheck and build.
+      - run: bash .factory/check.sh test build
       # Fails if the code downloaded before the first frame grows past budget.json.
       - run: npm run budget
   pipeline:
@@ -28,4 +28,4 @@ jobs:
           cache-dependency-path: pipeline/requirements.txt
       - run: pip install -r pipeline/requirements.txt
       # The pipeline's own logic (ring conversion, trail marks, height fusion) on made-up inputs; no network.
-      - run: python -m unittest discover -s tests -p "test_*.py" -v
+      - run: bash .factory/check.sh pipeline

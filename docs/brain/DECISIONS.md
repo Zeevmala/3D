@@ -1,0 +1,47 @@
+# Decisions
+
+Decisions in force in this repository, oldest first. Append; never rewrite an entry. To change a decision,
+add a new dated entry that names the one it replaces. A question that is still open stays under "Open" until
+it is decided, then moves up as a dated entry.
+
+The entries dated 2026-12-24 were not made on that day. They record what the README and the code already
+held when this file was started, each with where it is stated.
+
+## In force
+
+- 2026-12-24: The site is static: no backend, no API key in the browser, and no third-party tile service at
+  runtime. The optional Ofek imagery goes through the repository's own proxy Worker. (README, opening and
+  "Optional aerial imagery")
+- 2026-12-24: Map data lives on the orphan `data` branch and never in `main`. The one build product kept in
+  `main` is `public/search-index.json`. Data is staged on a branch of its own and published by
+  fast-forwarding `data`. (README, "Rebuilding the data")
+- 2026-12-24: The Overture release is pinned in `pipeline/config.py`. It changes only as a deliberate edit,
+  with the search index rebuilt in the same change. Nothing reads "latest" at runtime. (README, "Rebuilding
+  the data")
+- 2026-12-24: The code downloaded before the first frame is budgeted in `budget.json`, by size and by number
+  of files. Tools and optional layers load with `import()` and stay outside that budget. (README, "Startup is
+  kept small on purpose")
+- 2026-12-24: The terrain mixes two vertical references and converts neither: Survey of Israel heights inside
+  the survey area, SRTM on the EGM96 geoid outside it. `pipeline/02_dem_tiles.py` writes this into the tile
+  set's description when it runs. (README, "Two vertical references, neither converted")
+- 2026-12-24: The sea mask is geographic, not by elevation, because the Jordan Rift is below sea level. Lake
+  surfaces come from the survey's shore elevations, not from SRTM. (README, "Things that are not obvious")
+- 2026-12-24: A building's `min_height` is the extrusion base relative to the ground, which is Overture's
+  meaning. An absolute bottom elevation is stored under another name. (README, Roadmap item 2)
+- 2026-12-24: Each building carries one `height`, `height_source` and `height_error`. The order in which
+  sources win is `HEIGHT_LADDER` in `pipeline/config.py`. (README, Roadmap item 1)
+- 2026-12-24: GlobalBuildingAtlas is a baseline to score against only. It is never merged into the published
+  building table, because its licence is non-commercial. (README, Roadmap item 3)
+- 2026-12-24: The gate is `.factory/check.sh`, and CI runs it. (CLAUDE.md)
+
+## Open
+
+- Whether tiles derived from Tel Aviv layer 513 are published. Until this is decided they are not. (README,
+  Roadmap item 2)
+- What the Survey of Israel's terms require for the published terrain. The README records what the Survey's
+  and omap's pages say. (README, "Data and licences")
+- Whether the SRTM fill moves from EGM96 to EGM2008. It would narrow the step at the seam, not remove it.
+  (README, "Known limits")
+- Public use of the Ofek imagery, which waits for Ofek's confirmation. (README, "Data and licences")
+- The licence of the Ministry of Agriculture layers, which is to be confirmed before they are published.
+  (README, "Data and licences")
