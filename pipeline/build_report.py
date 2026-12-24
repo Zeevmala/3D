@@ -57,6 +57,15 @@ def heights() -> None:
     print(f"\nBuildings with a height: {b['with_height_share']:.2%} of {b['features']:,}.")
     print(f"Overture footprints matched to a Tel Aviv footprint: {b['tlv_matched']:,}; "
           f"of those, {b['tlv_matched_but_outranked']:,} kept an OpenStreetMap value because it ranks higher.\n")
+    a = report.get("alignment") or {}
+    if "east_m" in a:
+        shift = (a["east_m"] ** 2 + a["north_m"] ** 2) ** 0.5
+        print(f"Alignment of the two footprint layers: the most common offset from an OpenStreetMap footprint to a "
+              f"municipal one is {a['east_m']:+.0f} m east, {a['north_m']:+.0f} m north (bins of {a['bin_m']:g} m; "
+              f"{a['share_of_sample']:.0%} of {a['sampled']:,} sampled footprints).")
+        if shift > 1.5 * a["bin_m"]:
+            print(f"\n**Warning:** the layers are {shift:.0f} m apart. Check the coordinate conversion before trusting any match.")
+        print()
     print("OpenStreetMap value minus measured height, on footprints covered at least 80% by one municipal footprint:\n")
     print("| OpenStreetMap value | buildings | median (m) | mean absolute error (m) | RMSE (m) |\n|---|---|---|---|---|")
     for source, s in b["osm_minus_measured_m"].items():

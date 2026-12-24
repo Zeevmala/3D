@@ -24,6 +24,12 @@ for the later 3D Tiles phase and are left out of the map tiles.
 
 The report compares OSM heights and floor counts with the measured heights on well-matched buildings. Those
 residuals are the evidence for config.height_error_m, which is assumed until they exist.
+
+It also checks that the two footprint layers sit on top of each other. For a sample of OpenStreetMap
+footprints it collects the offset to every municipal footprint centre within 100 m and reports the most
+common one. Real pairs all share the same offset while chance neighbours scatter, so the peak is the
+systematic shift between the layers: about zero when the coordinate conversion is right, and tens of metres
+when a datum shift was skipped somewhere.
 """
 from __future__ import annotations
 
@@ -42,6 +48,10 @@ from config import (HEIGHT_LADDER, METRES_PER_FLOOR, OVERTURE_DIR, SOURCES_DIR, 
                     height_error_m)
 
 TLV_SOURCE = "tlv-513-2019"
+# Alignment check: how many footprints to sample, how far to look, and the size of an offset bin, in metres.
+ALIGN_SAMPLE, ALIGN_RADIUS_M, ALIGN_BIN_M = 5000, 100.0, 4.0
+M_PER_DEG_LAT = 110_574.0
+M_PER_DEG_LON_EQUATOR = 111_320.0
 # A match this complete is treated as "the same building" when OSM values are scored against measured ones.
 CALIBRATION_MIN_SHARE = 0.8
 
@@ -65,6 +75,36 @@ class TlvIndex:
         self.geoms = geoms
         self.tree = STRtree(geoms)
         self.bounds = shapely.total_bounds(geoms)  # minx, miny, maxx, maxy (lon/lat)
+        self.centres = shapely.centroid(geoms)
+        self.centre_tree = STRtree(self.centres)
+        self.offsets: Counter[tuple[int, int]] = Counter()
+        self.sampled = 0
+
+    def sample_offsets(self, footprint) -> None:
+        """Add the offsets from this footprint's centre to every municipal centre nearby (alignment check).
+
+        CRS: offsets are taken in degrees and scaled to metres at the footprint's latitude; over 100 m that
+        flat-earth step is exact to well under a centimetre.
+        """
+        if self.sampled >= ALIGN_SAMPLE:
+            return
+        self.sampled += 1
+        c = footprint.centroid
+        m_per_deg_lon = M_PER_DEG_LON_EQUATOR * math.cos(math.radians(c.y))
+        dlon, dlat = ALIGN_RADIUS_M / m_per_deg_lon, ALIGN_RADIUS_M / M_PER_DEG_LAT
+        for i in self.centre_tree.query(shapely.box(c.x - dlon, c.y - dlat, c.x + dlon, c.y + dlat)):
+            other = self.centres[i]
+            east = (other.x - c.x) * m_per_deg_lon
+            north = (other.y - c.y) * M_PER_DEG_LAT
+            self.offsets[(round(east / ALIGN_BIN_M), round(north / ALIGN_BIN_M))] += 1
+
+    def alignment(self) -> dict:
+        """The most common offset (municipal minus Overture), in metres, and how many sampled footprints share it."""
+        if not self.offsets:
+            return {"sampled": self.sampled}
+        (east_bin, north_bin), n = self.offsets.most_common(1)[0]
+        return {"sampled": self.sampled, "east_m": east_bin * ALIGN_BIN_M, "north_m": north_bin * ALIGN_BIN_M,
+                "bin_m": ALIGN_BIN_M, "share_of_sample": round(n / self.sampled, 3)}
 
     def near(self, lon: float, lat: float, margin: float = 0.01) -> bool:
         w, s, e, n = self.bounds
@@ -143,7 +183,11 @@ def fuse_file(name: str, tlv: TlvIndex | None, report: dict) -> None:
             props = feat["properties"]
             tlv_height = None
             if tlv is not None and tlv.near(*first_coordinate(feat["geometry"])):
-                hit = tlv.match(shape(feat["geometry"]))
+                footprint = shape(feat["geometry"])
+                # Hand-drawn OpenStreetMap footprints only: the model-derived ones are too loose to measure a shift with.
+                if props.get("footprint_source") == "OpenStreetMap":
+                    tlv.sample_offsets(footprint)
+                hit = tlv.match(footprint)
                 if hit is not None:
                     i, share, _total = hit
                     tlv_height = tlv.heights[i]
@@ -186,6 +230,8 @@ def main() -> None:
         print(f"Tel Aviv: {len(tlv.geoms):,} measured footprints")
     report: dict = {"ladder": list(HEIGHT_LADDER), "tlv_footprints": len(tlv.geoms) if tlv else 0}
     fuse_file("buildings", tlv, report)
+    if tlv is not None:
+        report["alignment"] = tlv.alignment()
     # Parts are OSM's own 3D modelling (a tower on its podium); a single measured height would flatten them.
     fuse_file("building_parts", None, report)
     with open(os.path.join(WORK_DIR, "heights_report.json"), "w", encoding="utf-8") as f:

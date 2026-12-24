@@ -55,7 +55,7 @@ done
 # Measure with everything that arrived, including sources that will not be published: the report holds
 # counts and error statistics only, never a footprint or a single building's height.
 python 06_fuse_heights.py
-python build_report.py heights >> "$SUMMARY"
+python build_report.py heights | tee -a "$SUMMARY"
 
 removed=0
 for source in tlv moag trails; do
