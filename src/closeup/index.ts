@@ -9,6 +9,7 @@
 import type { Map as MlMap } from 'maplibre-gl';
 import { DATA_BASE, DEFAULT_BUILDING_HEIGHT_M, METRES_PER_FLOOR } from '../config';
 import { CLOSEUP_LAYER, CLOSEUP_MINZOOM, DEFAULT_LIGHT, FIRST_LABEL_LAYER, HEIGHT_RAMP, QUERYABLE_BUILDING_LAYERS, UNKNOWN_HEIGHT_COLOR } from '../style';
+import { onSettings, settings } from '../settings';
 import type { TileLoader } from '../tiles';
 import { CloseupLayer } from './layer';
 
@@ -44,7 +45,13 @@ export function startCloseup(map: MlMap, loader: TileLoader): CloseupLayer {
     layer.active = active;
     map.triggerRepaint();
   };
+  const applySettings = (): void => {
+    layer.facades = settings.facades;
+    map.triggerRepaint();
+  };
+  onSettings(applySettings);
   const add = (): void => {
+    applySettings();
     map.addLayer(layer, FIRST_LABEL_LAYER);
     update();
   };

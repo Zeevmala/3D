@@ -189,6 +189,12 @@ the one place the sun is kept: the slider writes it (`src/tools/sun.ts`) and the
 time set, the light is a mapmaker's one from the north-west for the plain layers, and a fixed September afternoon
 for the close-up buildings, because a shadow thrown south at noon would look wrong to anyone who lives there.
 
+**Facades are drawn, not photographed.** `src/closeup/facade-art.ts` paints eleven patterns with rectangles when the
+close-up layer starts, so nothing is downloaded and there is no licence to track (they are original and CC0).
+`src/closeup/facades.ts` picks one per building from its use, floors and, once published, `year_built`. They illustrate
+a type of building and are no record of the real one. A building of unknown height always gets the plain pattern in
+grey. "Drawn facades up close" in the panel turns them off and brings the legend's height colours back.
+
 **The pan limit is also a zoom limit.** MapLibre keeps the viewport inside `maxBounds`, so a tight
 box around a tall, narrow country stops a wide screen from zooming out far enough. That is the
 reason the wide surround exists.

@@ -9,14 +9,16 @@
  */
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MlMap } from 'maplibre-gl';
 import {
-  BufferAttribute, BufferGeometry, Camera, CustomBlending, DepthTexture, DoubleSide, ExternalTexture, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry,
-  type IUniform, LessEqualCompare, LinearFilter, Matrix4, Mesh, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, RedFormat, Scene,
+  BufferAttribute, BufferGeometry, Camera, CustomBlending, DataArrayTexture, DepthTexture, DoubleSide, ExternalTexture, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry,
+  type IUniform, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, RedFormat, RepeatWrapping, Scene, SRGBColorSpace,
   UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import { readLighting, sunPosition } from '../tools/sun';
 import { castsInto, type Cascade, fitCascades } from './cascades';
 import { MetreCamera } from './camera';
 import { coverTiles, DETAIL_ZOOM, tileArea, tileBox, type TileId } from './cover';
+import { ART_SIZE, drawFacades } from './facade-art';
+import { BAY_M, FACADE, FACADE_LAYERS, PATTERN, PLASTER } from './facades';
 import type { CellMesh } from './mesh';
 import { DUSK_FRAGMENT, DUSK_VERTEX, GROUND_FRAGMENT, GROUND_VERTEX, ROOF_FRAGMENT, ROOF_VERTEX, SHADOW_FRAGMENT, WALL_FRAGMENT, WALL_VERTEX } from './shaders';
 import { type LoadTile, TileStore } from './tiles';
@@ -108,14 +110,21 @@ export class CloseupLayer implements CustomLayerInterface {
       uEye: { value: new Vector3() }, uSun: { value: new Vector3(0, 0, 1) }, uSunColour: { value: new Vector3(1.1, 1.02, 0.88) },
       uSkyColour: { value: new Vector3(0.3, 0.35, 0.43) }, uBounce: { value: new Vector3(0.2, 0.18, 0.15) },
       uHaze: { value: new Vector3(...linear('#efeae0')) }, uHazeRange: { value: new Vector2(HAZE.start, HAZE.end) },
-      uFloorHeight: { value: options.metresPerFloor },
+      uPlaster: { value: PLASTER.map((c) => new Vector3(...linear(c))) }, uFacades: { value: 1 }, uArt: { value: null }, uNight: { value: 0 },
       uShadow: { value: null }, uShadowMatrix: { value: Array.from({ length: SHADOWS.count }, () => new Matrix4()) },
       uShadowTexel: { value: new Array(SHADOWS.count).fill(1) }, uShadowOn: { value: 0 }, uShadowFar: { value: SHADOWS.far },
       uShade: { value: 0.5 }, uDusk: { value: new Vector4() },
     };
+    // Numbers the shaders need as constants. GLSL tells 4 from 4.0, so each is written as what it is.
+    const real = (v: number): string => v.toFixed(3);
+    const defines = {
+      RAMP_STOPS: options.ramp.length, CASCADES: SHADOWS.count, PLASTERS: PLASTER.length, PATTERN: real(PATTERN), BAY_M: real(BAY_M),
+      SHED_LAYER: real(FACADE.shed), CURTAIN_LAYER: real(FACADE.curtain), RIBBON_LAYER: real(FACADE.ribbon), ROOF_LAYER: real(FACADE.roof),
+      GROUND_SHOP_LAYER: real(FACADE.groundShop), GROUND_HOME_LAYER: real(FACADE.groundHome),
+    };
     const material = (vertexShader: string, fragmentShader: string, parapet: number): RawShaderMaterial => new RawShaderMaterial({
       glslVersion: GLSL3, vertexShader, fragmentShader, side: DoubleSide,
-      defines: { RAMP_STOPS: options.ramp.length, CASCADES: SHADOWS.count },
+      defines,
       // The uniform objects themselves are shared, so a value set once reaches every program.
       uniforms: { ...this.uniforms, uParapet: { value: parapet } },
     });
@@ -123,7 +132,7 @@ export class CloseupLayer implements CustomLayerInterface {
     this.roofMaterials = { detail: material(ROOF_VERTEX, ROOF_FRAGMENT, PARAPET_M), backdrop: material(ROOF_VERTEX, ROOF_FRAGMENT, 0) };
     const caster = (vertexShader: string): RawShaderMaterial => new RawShaderMaterial({
       glslVersion: GLSL3, vertexShader, fragmentShader: SHADOW_FRAGMENT, side: DoubleSide, colorWrite: false,
-      defines: { RAMP_STOPS: options.ramp.length, SHADOW_PICTURE: 1 },
+      defines: { ...defines, SHADOW_PICTURE: 1 },
       uniforms: { ...this.uniforms, uParapet: { value: PARAPET_M } },
       // Pushes the picture away from the sun by a little, more on surfaces the sun grazes: against self-shadowing.
       polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2,
@@ -132,7 +141,7 @@ export class CloseupLayer implements CustomLayerInterface {
     // Laid over what MapLibre has drawn, in the blending it uses itself: colours already multiplied by their alpha.
     const overlay = (vertexShader: string, fragmentShader: string, depthTest: boolean): RawShaderMaterial => new RawShaderMaterial({
       glslVersion: GLSL3, vertexShader, fragmentShader, side: DoubleSide, depthWrite: false, depthTest,
-      defines: { CASCADES: SHADOWS.count }, uniforms: this.uniforms,
+      defines, uniforms: this.uniforms,
       blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
     });
     this.sheet = this.fixed(sheetGeometry(), overlay(GROUND_VERTEX, GROUND_FRAGMENT, true));
@@ -169,6 +178,7 @@ export class CloseupLayer implements CustomLayerInterface {
     // Only the depth is used. A colour part must exist, so it is the smallest there is.
     this.shadowTarget = new WebGLRenderTarget(count * size, size, { depthTexture, format: RedFormat, minFilter: NearestFilter, magFilter: NearestFilter });
     this.uniforms.uShadow.value = depthTexture;
+    this.uniforms.uArt.value = facadeTexture(this.renderer.capabilities.getMaxAnisotropy());
     map.on('terrain', this.staleGround);
     map.on('sourcedata', this.staleGroundData);
     map.on('moveend', this.onMoveEnd);
@@ -182,6 +192,7 @@ export class CloseupLayer implements CustomLayerInterface {
     map.off('moveend', this.onMoveEnd);
     this.store?.destroy();
     gl.deleteTexture(this.groundTexture);
+    (this.uniforms.uArt.value as DataArrayTexture | null)?.dispose();
     this.shadowTarget?.depthTexture?.dispose();
     this.shadowTarget?.dispose();
     for (const m of [this.wallMaterials, this.roofMaterials, this.casterMaterials].flatMap((set) => Object.values(set))) m.dispose();
@@ -273,6 +284,11 @@ export class CloseupLayer implements CustomLayerInterface {
     renderer.resetState();
   }
 
+  /** Drawn facades, or the height colours of the legend. */
+  set facades(on: boolean) {
+    this.uniforms.uFacades.value = on ? 1 : 0;
+  }
+
   /** True once the view is drawn with everything it wants, or there is nothing for this layer to do. */
   settled = (): boolean => !this.renderer || !this.active || (this.ready && this.complete);
 
@@ -320,6 +336,7 @@ export class CloseupLayer implements CustomLayerInterface {
     set('uSunColour', [1.15, 0.55, 0.22], [1.1, 1.02, 0.88], sun);
     set('uSkyColour', [0.26, 0.27, 0.36], [0.3, 0.35, 0.43], 0.3 + 0.7 * daylight);
     set('uBounce', [0.15, 0.13, 0.13], [0.2, 0.18, 0.15], 0.3 + 0.7 * daylight);
+    this.uniforms.uNight.value = smooth(0.25, 0.9, 1 - daylight);
     // MapLibre drew the ground fully lit, so shade is the share of that light that came from the sun.
     const direct = this.uniforms.uSunColour.value.y * Math.sin(h);
     this.uniforms.uShade.value = Math.min(0.62, direct / (direct + this.uniforms.uSkyColour.value.y));
@@ -450,6 +467,7 @@ export class CloseupLayer implements CustomLayerInterface {
     walls.setAttribute('aSpan', new InstancedBufferAttribute(mesh.wallSpan, 2));
     walls.setAttribute('aCentre', new InstancedBufferAttribute(mesh.wallCentre, 2));
     walls.setAttribute('aStyle', new InstancedBufferAttribute(mesh.wallStyle, 4));
+    walls.setAttribute('aFace', new InstancedBufferAttribute(mesh.wallFace, 2));
     walls.instanceCount = mesh.wallEnds.length / 4;
     const roofs = new BufferGeometry();
     roofs.setAttribute('aPos', new BufferAttribute(mesh.roofPos, 2));
@@ -477,6 +495,24 @@ export class CloseupLayer implements CustomLayerInterface {
   }
 }
 
+/**
+ * The drawings as one texture array: a stack of same-sized pictures that a shader picks from by number. With separate
+ * textures the card would have to be told to switch between buildings, and one draw call could hold one style only.
+ */
+function facadeTexture(maxAnisotropy: number): DataArrayTexture {
+  const texture = new DataArrayTexture(drawFacades(), ART_SIZE, ART_SIZE, FACADE_LAYERS);
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.magFilter = LinearFilter;
+  // Smaller copies for walls far away, blended in: one pixel there covers whole windows and must show their average.
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  // Extra samples along the slant, for a street front seen almost edge-on.
+  texture.anisotropy = Math.min(8, maxAnisotropy);
+  texture.colorSpace = SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 /** A flat grid of `SHEET_STEPS` squares a side around 0, 0; the shader lifts its corners onto the terrain. */
 function sheetGeometry(): BufferGeometry {
   const side = SHEET_STEPS + 1;
@@ -498,7 +534,7 @@ function sheetGeometry(): BufferGeometry {
 
 const NONE16 = new Int16Array(0);
 const EMPTY = {
-  wallEnds: NONE16, wallSpan: new Uint16Array(0), wallCentre: NONE16, wallStyle: new Uint8Array(0),
+  wallEnds: NONE16, wallSpan: new Uint16Array(0), wallCentre: NONE16, wallStyle: new Uint8Array(0), wallFace: new Uint16Array(0),
   roofPos: NONE16, roofSpan: new Uint16Array(0), roofCentre: NONE16, roofStyle: new Uint8Array(0), roofIndex: new Uint32Array(0),
 };
 function release(this: BufferAttribute): void {

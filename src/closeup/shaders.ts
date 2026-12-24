@@ -50,8 +50,12 @@ const PLACE = /* glsl */ `
 const COLOUR = /* glsl */ `
 uniform vec4 uRamp[RAMP_STOPS]; // height in metres, then a linear-light colour
 uniform vec3 uUnknown;
-vec3 buildingColour(float top, bool known) {
-  if (!known) return uUnknown;
+uniform vec3 uPlaster[PLASTERS];
+uniform float uFacades; // 1: plaster and drawn facades, 0: the legend's height colours
+/** style: the four bytes described in mesh.ts. Grey means "height unknown" either way. */
+vec3 buildingColour(float top, vec4 style) {
+  if (style.x < 128.0) return uUnknown;
+  if (uFacades > 0.5) return uPlaster[int(style.x) - 128] * (0.94 + 0.12 * fract(style.z * 0.137));
   vec3 c = uRamp[0].yzw;
   for (int i = 1; i < RAMP_STOPS; i++) c = mix(c, uRamp[i].yzw, clamp((top - uRamp[i - 1].x) / (uRamp[i].x - uRamp[i - 1].x), 0.0, 1.0));
   return c;
@@ -67,8 +71,11 @@ in vec4 aEnds;
 in vec2 aSpan;
 in vec2 aCentre;
 in vec4 aStyle;
+in vec2 aFace;   // decimetres: where on its face the wall starts, and the face's length
 out vec3 vWorld;
-out vec2 vWall;  // metres along the wall, metres above the ground
+out vec2 vWall;  // bays along the face, floors above the ground
+flat out vec4 vStyle;
+flat out vec2 vFloors; // floors, metres in one
 flat out vec3 vNormal;
 flat out vec3 vColour;
 flat out float vTop;
@@ -84,9 +91,16 @@ void main() {
   float len = max(length(along), 0.001);
   vNormal = vec3(-along.y, along.x, 0.0) / len;
   vWorld = vec3(mix(a, b, corner.x), ground + up);
-  vWall = vec2(corner.x * len, up);
+  // Whole bays along the face and whole floors up the wall, so no window is cut at a corner or under the roof.
+  float bays = max(1.0, floor(aFace.y * 0.1 / BAY_M + 0.5));
+  float floors = max(1.0, aStyle.w);
+  float parapet = min(uParapet, (top - base) * 0.2);
+  float floorHeight = max(2.0, (top - parapet) / floors);
+  vWall = vec2((aFace.x * 0.1 + corner.x * len) / max(aFace.y * 0.1, 0.1) * bays, up / floorHeight);
+  vStyle = aStyle;
+  vFloors = vec2(floors, floorHeight);
   vTop = top;
-  vColour = buildingColour(top, aStyle.x >= 128.0);
+  vColour = buildingColour(top, aStyle);
 ${PLACE}
 }
 `;
@@ -100,11 +114,13 @@ in vec2 aCentre;
 in vec4 aStyle;
 out vec3 vWorld;
 flat out vec3 vColour;
+out vec2 vRoof;  // metres on the ground, counted from the tile's corner so that the pattern stays put
 void main() {
+  vRoof = aPos * modelMatrix[0][0];
   float top = aSpan.y * 0.1;
   float thickness = top - aSpan.x * 0.1;
   vWorld = vec3(toWorld(aPos), groundAt(toWorld(aCentre)) + top - min(uParapet, thickness * 0.2));
-  vColour = buildingColour(top, aStyle.x >= 128.0);
+  vColour = buildingColour(top, aStyle);
 ${PLACE}
 }
 `;
@@ -168,35 +184,88 @@ vec4 finish(vec3 light, vec3 world) {
 }
 `;
 
+const ART = /* glsl */ `
+uniform highp sampler2DArray uArt; // one drawn facade per layer: colour, and in alpha how much of it is glass
+uniform float uFacades;
+`;
+
 export const WALL_FRAGMENT = /* glsl */ `
 ${LIGHT}
-uniform float uFloorHeight;
+${ART}
+uniform float uNight;
 in vec3 vWorld;
 in vec2 vWall;
 flat in vec3 vNormal;
 flat in vec3 vColour;
 flat in float vTop;
+flat in vec4 vStyle;
+flat in vec2 vFloors;
+
+float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+
 void main() {
+  vec3 view = normalize(uEye - vWorld);
   // Seen from behind, a wall shows its inner face: the parapet round a roof.
-  vec3 n = dot(uEye - vWorld, vNormal) < 0.0 ? -vNormal : vNormal;
-  // A thin darker line at every floor. It widens to a pixel and then fades out, so distant walls do not shimmer.
-  float floors = vWall.y / uFloorHeight;
-  float pixel = max(fwidth(floors), 1e-4);
-  float line = 1.0 - smoothstep(0.03, 0.03 + pixel, abs(fract(floors + 0.5) - 0.5));
-  line *= (1.0 - smoothstep(0.1, 0.5, pixel)) * step(0.5, floors) * step(vWall.y, vTop - 1.0);
+  bool inner = dot(view, vNormal) < 0.0;
+  vec3 n = inner ? -vNormal : vNormal;
+  float up = vWall.y * vFloors.y;
   // Less sky reaches the foot of a wall than its top.
-  float open = mix(0.62, 1.0, smoothstep(-1.0, 9.0, vWall.y));
-  outColour = finish(lit(vColour * (1.0 - 0.22 * line) * open, n, sunReaching(vWorld, n)), vWorld);
+  float open = mix(0.62, 1.0, smoothstep(-1.0, 9.0, up));
+  float sun = sunReaching(vWorld, n);
+
+  // The derivatives are taken before any branch: inside one a pixel may have no neighbour to compare with.
+  vec2 uv = vWall / PATTERN + vec2(mod(vStyle.z, 4.0), floor(mod(vStyle.z, 16.0) / 4.0)) / PATTERN;
+  vec2 dx = dFdx(uv);
+  vec2 dy = dFdy(uv);
+  float pixel = max(fwidth(vWall.y), 1e-4);
+
+  if (uFacades < 0.5) {
+    // A thin darker line at every floor. It widens to a pixel and then fades out, so distant walls do not shimmer.
+    float line = 1.0 - smoothstep(0.03, 0.03 + pixel, abs(fract(vWall.y + 0.5) - 0.5));
+    line *= (1.0 - smoothstep(0.1, 0.5, pixel)) * step(0.5, vWall.y) * step(vWall.y, vFloors.x + 0.02);
+    outColour = finish(lit(vColour * (1.0 - 0.22 * line) * open, n, sun), vWorld);
+    return;
+  }
+
+  bool ground = vWall.y < 1.0 && vStyle.y != SHED_LAYER && vStyle.y != CURTAIN_LAYER;
+  float layer = !ground ? vStyle.y : vStyle.y == RIBBON_LAYER ? GROUND_SHOP_LAYER : GROUND_HOME_LAYER;
+  vec4 art = textureGrad(uArt, vec3(uv, layer), dx, dy);
+  // Above the top floor and below the ground there is only plaster.
+  float glass = inner || vWall.y > vFloors.x || vWall.y < 0.0 ? 0.0 : art.a;
+  vec3 wall = vColour * (glass == 0.0 && (inner || vWall.y > vFloors.x) ? vec3(0.96) : art.rgb);
+  vec3 light = lit(mix(wall, art.rgb, glass) * open, n, sun);
+
+  if (glass > 0.0) {
+    // Glass mirrors more the flatter it is seen (Fresnel). What it mirrors is sky above and dim street below.
+    float mirror = 0.06 + 0.7 * pow(1.0 - max(dot(view, n), 0.0), 4.0);
+    vec3 bounced = reflect(-view, n);
+    vec3 seen = mix(uBounce, mix(uHaze, uSkyColour * 1.6, clamp(bounced.z * 1.5, 0.0, 1.0)), smoothstep(-0.1, 0.1, bounced.z));
+    float glint = pow(max(dot(bounced, uSun), 0.0), 350.0) * sun;
+    light = mix(light, seen + uSunColour * glint * 6.0, mirror * glass);
+    light += uSunColour * glint * 2.0 * glass;
+    // After dark some rooms are lit, always the same ones. Far away single windows melt into their average.
+    if (uNight > 0.0) {
+      float room = hash(vec3(floor(vWall), vStyle.z + vStyle.w));
+      float on = mix(step(0.68, room), 0.32, smoothstep(0.25, 0.8, pixel));
+      light += mix(vec3(1.0, 0.62, 0.28), vec3(0.85, 0.8, 0.7), fract(room * 7.0)) * on * glass * uNight * 0.75;
+    }
+  }
+  outColour = finish(light, vWorld);
 }
 `;
 
 export const ROOF_FRAGMENT = /* glsl */ `
 ${LIGHT}
+${ART}
 in vec3 vWorld;
+in vec2 vRoof;
 flat in vec3 vColour;
 void main() {
   const vec3 n = vec3(0.0, 0.0, 1.0);
-  outColour = finish(lit(vColour, n, sunReaching(vWorld, n)), vWorld);
+  vec3 art = texture(uArt, vec3(vRoof / 13.0, ROOF_LAYER)).rgb;
+  // Roofs are whitewashed whatever the walls are.
+  vec3 colour = uFacades < 0.5 ? vColour : mix(vColour, vec3(0.68, 0.67, 0.64), 0.6) * art;
+  outColour = finish(lit(colour, n, sunReaching(vWorld, n)), vWorld);
 }
 `;
 

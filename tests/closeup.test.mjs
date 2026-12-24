@@ -8,7 +8,7 @@ const { readBuilding, USE } = await import('../src/closeup/attributes.ts');
 const { coverTiles, tileArea, tileKey } = await import('../src/closeup/cover.ts');
 
 const RULES = { defaultHeight: 9, metresPerFloor: 3.2 };
-const OPTIONS = { ...RULES, tile: { z: 14, x: 9774, y: 6649 }, cells: 4 };
+const OPTIONS = { ...RULES, tile: { z: 14, x: 9774, y: 6649 }, cells: 4, unitMetres: 0.5 };
 const ring = (...points) => [...points, points[0]].map(([x, y]) => ({ x, y }));
 // Tile y runs down, so this order is clockwise on a north-up map: a vector tile's outer ring.
 const box = (x0, y0, x1, y1) => ring([x0, y0], [x1, y0], [x1, y1], [x0, y1]);

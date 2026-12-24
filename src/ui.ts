@@ -5,6 +5,7 @@ import { COUNTRY_BOUNDS, DEFAULT_EXAGGERATION, PRESETS } from './config';
 import { applyLang, getLang, setLang, t } from './i18n';
 import { LAYERS_UNDER_IMAGERY, OFEK_ENABLED, OFEK_LAYER_ID } from './ofek';
 import { BUILDING_LAYERS, BUILDINGS_3D_MINZOOM, HEIGHT_RAMP, LABEL_LAYERS, QUERYABLE_BUILDING_LAYERS, UNKNOWN_HEIGHT_COLOR } from './style';
+import { setSettings, settings } from './settings';
 import type { TileLoader } from './tiles';
 import type { ToolContext, ToolModules } from './tools/context';
 
@@ -177,6 +178,9 @@ export function initUi(map: MlMap, base: PMTiles, loader: TileLoader): void {
   });
 
   const buildingsBox = $<HTMLInputElement>('toggle-buildings');
+  const facadesBox = $<HTMLInputElement>('toggle-facades');
+  facadesBox.checked = settings.facades;
+  facadesBox.addEventListener('change', () => setSettings({ facades: facadesBox.checked }));
   const imageryBox = $<HTMLInputElement>('toggle-imagery');
   const applyBuildingVisibility = (): void => {
     setVisibility(map, BUILDING_LAYERS, buildingsBox.checked);

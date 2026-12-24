@@ -1,7 +1,6 @@
 /** Loads, builds, keeps and drops the tiles the camera wants. Knows nothing of drawing beyond "make" and "drop". */
-import type { MeshOptions } from './mesh';
-import type { CellMesh } from './mesh';
-import { DETAIL_ZOOM, type TileId, tileKey } from './cover';
+import type { CellMesh, MeshOptions } from './mesh';
+import { DETAIL_ZOOM, tileArea, type TileId, tileKey } from './cover';
 import type { BuildAnswer, BuildRequest } from './worker';
 
 export type LoadTile = (tile: TileId, abort: AbortController) => Promise<Uint8Array | null>;
@@ -29,7 +28,7 @@ export class TileStore<T> {
 
   constructor(
     private readonly load: LoadTile,
-    private readonly options: Omit<MeshOptions, 'tile' | 'cells'>,
+    private readonly options: Omit<MeshOptions, 'tile' | 'cells' | 'unitMetres'>,
     private readonly make: (mesh: CellMesh, tile: TileId) => T,
     private readonly drop: (drawn: T) => void,
     private readonly changed: () => void,
@@ -121,7 +120,7 @@ export class TileStore<T> {
     const id = this.nextId++;
     const answer = await new Promise<BuildAnswer>((done) => {
       this.waiting.set(id, done);
-      const request: BuildRequest = { id, bytes, options: { ...this.options, tile, cells: tile.z === DETAIL_ZOOM ? 3 : 2 } };
+      const request: BuildRequest = { id, bytes, options: { ...this.options, tile, unitMetres: Math.sqrt(tileArea(tile)) / 4096, cells: tile.z === DETAIL_ZOOM ? 3 : 2 } };
       this.worker.postMessage(request, [bytes.buffer]);
     });
     if ('error' in answer) throw new Error(answer.error);
