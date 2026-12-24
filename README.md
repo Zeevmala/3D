@@ -39,7 +39,7 @@ them is in the startup budget; only the buttons are.
 | Search | Place names in Hebrew and English. | `public/search-index.json` (about 80 KB compressed), fetched when the box first gets focus. No geocoder, so no street addresses. |
 | Measure & profile | Click to draw a line: geodesic length; click the first point to close it: area in m², dunam and km²; an elevation profile with lowest, highest, climb and descent. | Length by Vincenty's formula on WGS84, area on the authalic sphere. Heights are read from the terrain tiles themselves (`src/tools/dem.ts`), which come from the browser's cache when the map has drawn them. |
 | Import track | A GPX or GeoJSON file is drawn on the terrain and gets the same length and profile. | Read in the browser. The file is not uploaded anywhere. |
-| Sun | A date and an hour turn the hillshade and the light on the buildings to the sun's direction. | NOAA's solar position equations, for the centre of the view, in Israel time. The map casts no shadows. |
+| Sun | A date and an hour turn the hillshade, the sky and the light on the buildings to the sun's direction. From zoom 15 buildings cast shadows. | NOAA's solar position equations, for the centre of the view, in Israel time. A shadow is as long as its building's height is right, and most heights are the 9 m default. Hills cast none. |
 | Tour | The camera flies through the preset views; any touch of the map stops it. | `PRESETS` in `src/config.ts`. |
 | Share | A link to the view, a share sheet where the device has one, and an `<iframe>` snippet. | The address itself, see below. |
 | Save image | A PNG of the view with the data credits written into it. | The map's own frame. |
@@ -181,6 +181,13 @@ cannot run. Tiles nearer than 3 km to the camera are drawn in detail from z14, f
 leave the view are dropped, all but the last six. Buildings stand on the ground MapLibre draws: it renders its
 terrain heights into a texture for us, and our shader reads it. `src/closeup/attributes.ts` is the only place that
 knows the property names, so measured heights or a `year_built` show as soon as the data carries them.
+
+**Shadows are pictures taken from the sun.** `src/closeup/cascades.ts` cuts the view into three slices by distance
+and draws the buildings' depth as seen from the sun for each, side by side in one texture; walls, roofs and a
+see-through sheet over MapLibre's ground then look up whether something stands nearer to the sun. The map's light is
+the one place the sun is kept: the slider writes it (`src/tools/sun.ts`) and the close-up layer reads it. With no sun
+time set, the light is a mapmaker's one from the north-west for the plain layers, and a fixed September afternoon
+for the close-up buildings, because a shadow thrown south at noon would look wrong to anyone who lives there.
 
 **The pan limit is also a zoom limit.** MapLibre keeps the viewport inside `maxBounds`, so a tight
 box around a tall, narrow country stops a wide screen from zooming out far enough. That is the

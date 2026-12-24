@@ -46,6 +46,15 @@ export const DEFAULT_LIGHT: LightSpecification = { anchor: 'map', position: [1.3
 /** Degrees clockwise from north; 335 is MapLibre's default, written out so it can be restored. */
 export const HILLSHADE_DIRECTION = 335;
 export const HILLSHADE_EXAGGERATION = 0.45;
+export const DEFAULT_SKY = {
+  'sky-color': '#8fc2ee',
+  'horizon-color': '#f1ede4',
+  'fog-color': '#efeae0',
+  'fog-ground-blend': 0.6,
+  'horizon-fog-blend': 0.7,
+  'sky-horizon-blend': 0.8,
+  'atmosphere-blend': 0.6,
+};
 
 /** True when the pipeline found a height for the building from any source (see pipeline/06_fuse_heights.py). */
 const hasMeasuredHeight: ExpressionSpecification = ['any', ['has', 'height'], ['has', 'num_floors']];
@@ -115,15 +124,7 @@ export function buildStyle(): StyleSpecification {
       ...(OFEK_ENABLED ? { [OFEK_SOURCE_ID]: ofekSource() } : {}),
     },
     terrain: { source: 'dem-terrain', exaggeration: DEFAULT_EXAGGERATION },
-    sky: {
-      'sky-color': '#8fc2ee',
-      'horizon-color': '#f1ede4',
-      'fog-color': '#efeae0',
-      'fog-ground-blend': 0.6,
-      'horizon-fog-blend': 0.7,
-      'sky-horizon-blend': 0.8,
-      'atmosphere-blend': 0.6,
-    },
+    sky: DEFAULT_SKY,
     light: DEFAULT_LIGHT,
     layers: [
       { id: 'background', type: 'background', paint: { 'background-color': '#e4dcc6' } },

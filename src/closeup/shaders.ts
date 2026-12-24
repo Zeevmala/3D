@@ -39,6 +39,14 @@ vec2 toWorld(vec2 tile) { return (modelMatrix * vec4(tile, 0.0, 1.0)).xy; }
 ${GROUND}
 `;
 
+/** Last line of a vertex shader. In a shadow picture, whatever is nearer to the sun than the picture starts is pressed onto its near side. */
+const PLACE = /* glsl */ `
+  gl_Position = projectionMatrix * vec4(vWorld, 1.0);
+#ifdef SHADOW_PICTURE
+  gl_Position.z = max(gl_Position.z, -gl_Position.w);
+#endif
+`;
+
 const COLOUR = /* glsl */ `
 uniform vec4 uRamp[RAMP_STOPS]; // height in metres, then a linear-light colour
 uniform vec3 uUnknown;
@@ -79,7 +87,7 @@ void main() {
   vWall = vec2(corner.x * len, up);
   vTop = top;
   vColour = buildingColour(top, aStyle.x >= 128.0);
-  gl_Position = projectionMatrix * vec4(vWorld, 1.0);
+${PLACE}
 }
 `;
 
@@ -97,13 +105,48 @@ void main() {
   float thickness = top - aSpan.x * 0.1;
   vWorld = vec3(toWorld(aPos), groundAt(toWorld(aCentre)) + top - min(uParapet, thickness * 0.2));
   vColour = buildingColour(top, aStyle.x >= 128.0);
-  gl_Position = projectionMatrix * vec4(vWorld, 1.0);
+${PLACE}
+}
+`;
+
+/** Reads the shadow pictures: how much of the sun reaches a point, 0 to 1. */
+const SHADOW = /* glsl */ `
+uniform highp sampler2DShadow uShadow;    // the pictures side by side in one texture
+uniform mat4 uShadowMatrix[CASCADES];
+uniform float uShadowTexel[CASCADES];     // ground metres in one texel
+uniform float uShadowOn;
+
+/** Nine comparisons around the point, each already averaged over 2 x 2 texels by the card: a soft edge about 3 texels wide. */
+float shadowTap(int i, vec3 at) {
+  vec2 texel = 1.0 / vec2(textureSize(uShadow, 0));
+  vec2 uv = vec2((at.x + float(i)) / float(CASCADES), at.y);
+  float sum = 0.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) sum += texture(uShadow, vec3(uv + vec2(x, y) * texel, at.z));
+  return sum / 9.0;
+}
+float sunReaching(vec3 world, vec3 normal) {
+  if (uShadowOn < 0.5) return 1.0;
+  float lit = 1.0;
+  float open = 1.0; // share of the answer still to be found
+  for (int i = 0; i < CASCADES && open > 0.0; i++) {
+    // Compared a little off the surface. Texels are larger than pixels, so a surface compared with its own picture
+    // would shadow itself in stripes.
+    vec3 p = (uShadowMatrix[i] * vec4(world + normal * uShadowTexel[i] * 1.5, 1.0)).xyz;
+    float edge = max(abs(p.x), abs(p.y));
+    if (edge > 0.98 || p.z > 1.0) continue;
+    // The sharpest picture that holds the point, melting into the next one near its border so no seam shows.
+    float weight = open * (1.0 - smoothstep(0.86, 0.98, edge));
+    lit -= weight * (1.0 - shadowTap(i, p * 0.5 + 0.5));
+    open -= weight;
+  }
+  return lit;
 }
 `;
 
 /** Light on a surface: the sun from one direction, the sky from above, and what the ground throws back. */
 const LIGHT = /* glsl */ `
 precision highp float;
+precision highp int;
 uniform vec3 uEye;
 uniform vec3 uSun;       // direction towards the sun
 uniform vec3 uSunColour;
@@ -112,6 +155,7 @@ uniform vec3 uBounce;
 uniform vec3 uHaze;
 uniform vec2 uHazeRange; // metres where haze starts and where it hides everything
 out vec4 outColour;
+${SHADOW}
 vec3 lit(vec3 colour, vec3 normal, float sunlit) {
   vec3 ambient = mix(uBounce, uSkyColour, normal.z * 0.5 + 0.5);
   return colour * (ambient + uSunColour * max(dot(normal, uSun), 0.0) * sunlit);
@@ -142,7 +186,7 @@ void main() {
   line *= (1.0 - smoothstep(0.1, 0.5, pixel)) * step(0.5, floors) * step(vWall.y, vTop - 1.0);
   // Less sky reaches the foot of a wall than its top.
   float open = mix(0.62, 1.0, smoothstep(-1.0, 9.0, vWall.y));
-  outColour = finish(lit(vColour * (1.0 - 0.22 * line) * open, n, 1.0), vWorld);
+  outColour = finish(lit(vColour * (1.0 - 0.22 * line) * open, n, sunReaching(vWorld, n)), vWorld);
 }
 `;
 
@@ -151,6 +195,66 @@ ${LIGHT}
 in vec3 vWorld;
 flat in vec3 vColour;
 void main() {
-  outColour = finish(lit(vColour, vec3(0.0, 0.0, 1.0), 1.0), vWorld);
+  const vec3 n = vec3(0.0, 0.0, 1.0);
+  outColour = finish(lit(vColour, n, sunReaching(vWorld, n)), vWorld);
 }
+`;
+
+/** Nothing to colour: a shadow picture is only depth. */
+export const SHADOW_FRAGMENT = /* glsl */ `
+precision highp float;
+out vec4 outColour;
+void main() { outColour = vec4(0.0); }
+`;
+
+/**
+ * The shadows on the ground. MapLibre has already drawn the ground, so this is a see-through sheet over it, darkened
+ * where the sun is blocked. The sheet follows the same terrain heights, but not to the centimetre; so it is pulled
+ * towards the camera for the depth test alone, and drawn before the buildings, which then cover it where they stand.
+ */
+export const GROUND_VERTEX = /* glsl */ `
+precision highp float;
+precision highp int;
+uniform mat4 projectionMatrix;
+uniform mat4 modelMatrix;
+uniform vec3 uEye;
+in vec2 aPos;
+out vec3 vWorld;
+${GROUND}
+void main() {
+  vec2 world = (modelMatrix * vec4(aPos, 0.0, 1.0)).xy;
+  vWorld = vec3(world, groundAt(world));
+  gl_Position = projectionMatrix * vec4(vWorld, 1.0);
+  vec3 nearer = vWorld + (uEye - vWorld) * min(0.5, 12.0 / distance(uEye, vWorld));
+  vec4 pulled = projectionMatrix * vec4(nearer, 1.0);
+  gl_Position.z = pulled.z / pulled.w * gl_Position.w;
+}
+`;
+export const GROUND_FRAGMENT = /* glsl */ `
+precision highp float;
+precision highp int;
+uniform vec3 uEye;
+uniform float uShade;      // how dark full shadow is
+uniform float uShadowFar;
+out vec4 outColour;
+in vec3 vWorld;
+${SHADOW}
+void main() {
+  float shade = (1.0 - sunReaching(vWorld, vec3(0.0, 0.0, 1.0))) * uShade;
+  shade *= 1.0 - smoothstep(0.75, 1.0, distance(vWorld, uEye) / uShadowFar);
+  if (shade < 0.004) discard;
+  outColour = vec4(vec3(0.035, 0.05, 0.10) * shade, shade);
+}
+`;
+
+/** After sunset the whole map darkens, sky and roads included: one triangle over the screen, before the buildings. */
+export const DUSK_VERTEX = /* glsl */ `
+in vec2 aPos;
+void main() { gl_Position = vec4(aPos, 0.0, 1.0); }
+`;
+export const DUSK_FRAGMENT = /* glsl */ `
+precision highp float;
+uniform vec4 uDusk;
+out vec4 outColour;
+void main() { outColour = vec4(uDusk.rgb * uDusk.a, uDusk.a); }
 `;

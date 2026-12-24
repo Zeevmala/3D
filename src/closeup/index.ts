@@ -8,7 +8,7 @@
  */
 import type { Map as MlMap } from 'maplibre-gl';
 import { DATA_BASE, DEFAULT_BUILDING_HEIGHT_M, METRES_PER_FLOOR } from '../config';
-import { CLOSEUP_LAYER, CLOSEUP_MINZOOM, FIRST_LABEL_LAYER, HEIGHT_RAMP, QUERYABLE_BUILDING_LAYERS, UNKNOWN_HEIGHT_COLOR } from '../style';
+import { CLOSEUP_LAYER, CLOSEUP_MINZOOM, DEFAULT_LIGHT, FIRST_LABEL_LAYER, HEIGHT_RAMP, QUERYABLE_BUILDING_LAYERS, UNKNOWN_HEIGHT_COLOR } from '../style';
 import type { TileLoader } from '../tiles';
 import { CloseupLayer } from './layer';
 
@@ -25,6 +25,8 @@ export function startCloseup(map: MlMap, loader: TileLoader): CloseupLayer {
       const { data } = await loader({ url: `pmtiles://${DATA_BASE}buildings.pmtiles/${z}/${x}/${y}` }, abort);
       return data instanceof Uint8Array ? data : null;
     },
+    minzoom: CLOSEUP_MINZOOM,
+    restingLight: DEFAULT_LIGHT as { position: number[] },
     ramp: HEIGHT_RAMP,
     unknownColour: UNKNOWN_HEIGHT_COLOR,
     defaultHeight: DEFAULT_BUILDING_HEIGHT_M,

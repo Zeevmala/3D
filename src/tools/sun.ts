@@ -1,8 +1,8 @@
 /**
  * Where the sun stands for a place and a moment, and what that means for the map's lighting.
  *
- * The map has no cast shadows. The sun slider turns the hillshade's light and the light on the 3D buildings
- * to the sun's direction, which shows which slopes and facades are lit at that hour.
+ * The sun slider turns the hillshade's light and the light on the 3D buildings to the sun's direction. From zoom 15
+ * the close-up buildings (closeup/) read the same light and cast shadows from it.
  */
 const RAD = Math.PI / 180;
 const mod = (value: number, by: number): number => ((value % by) + by) % by;
@@ -111,6 +111,34 @@ export interface SunLighting {
   hillshadeExaggeration: number;
 }
 
+const NIGHT_INTENSITY = 0.12;
+const DAY_INTENSITY = 0.38;
+
+/**
+ * The other way: where the sun stands and how much daylight there is (0 to 1), from a light `sunLighting` made.
+ * The map's light is the one place the sun is kept, so everything that draws reads it from there.
+ */
+export function readLighting(position: readonly number[], intensity: number): SunPosition & { daylight: number } {
+  return { azimuth: position[1], altitude: 90 - position[2], daylight: Math.min(1, Math.max(0, (intensity - NIGHT_INTENSITY) / DAY_INTENSITY)) };
+}
+
+/** Sky colours for a sun position (MapLibre `sky`): blue by day, orange low on the horizon at sunset, dark at night. */
+export function sunSky(sun: SunPosition): { sky: string; horizon: string; fog: string } {
+  const stops: [altitude: number, sky: string, horizon: string, fog: string][] = [
+    [-10, '#0b1022', '#141a30', '#10152a'],
+    [-4, '#2b3a66', '#8a6a78', '#4a4a62'],
+    [1, '#6f8fc0', '#f0a878', '#c9a08c'],
+    [12, '#86b4e4', '#f3dcc0', '#eadccb'],
+    [30, '#8fc2ee', '#f1ede4', '#efeae0'],
+  ];
+  const i = Math.min(stops.length - 2, Math.max(0, stops.findIndex((s) => sun.altitude < s[0]) - 1));
+  const [a, b] = sun.altitude >= stops[stops.length - 1][0] ? [stops[stops.length - 1], stops[stops.length - 1]] : [stops[i], stops[i + 1]];
+  const u = a === b ? 0 : Math.min(1, Math.max(0, (sun.altitude - a[0]) / (b[0] - a[0])));
+  const mix = (from: string, to: string): string =>
+    `#${[1, 3, 5].map((k) => Math.round(parseInt(from.slice(k, k + 2), 16) * (1 - u) + parseInt(to.slice(k, k + 2), 16) * u).toString(16).padStart(2, '0')).join('')}`;
+  return { sky: mix(a[1], b[1]), horizon: mix(a[2], b[2]), fog: mix(a[3], b[3]) };
+}
+
 /** Lowest sun the lighting follows. Below it the light direction stays and only the strength drops. */
 const MIN_LIGHT_ALTITUDE = 4;
 
@@ -122,7 +150,7 @@ export function sunLighting(sun: SunPosition): SunLighting {
   return {
     hillshadeDirection: Math.round(mod(sun.azimuth, 360)) % 360,
     lightPosition: [1.5, Math.round(mod(sun.azimuth, 360) * 10) / 10, Math.round((90 - altitude) * 10) / 10],
-    lightIntensity: Math.round((0.12 + 0.38 * daylight) * 100) / 100,
+    lightIntensity: Math.round((NIGHT_INTENSITY + DAY_INTENSITY * daylight) * 100) / 100,
     hillshadeExaggeration: Math.round((0.15 + 0.35 * daylight) * 100) / 100,
   };
 }
