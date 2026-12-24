@@ -1,0 +1,75 @@
+"""Print a short Markdown report of a data build: what the archives hold, and how the heights came out.
+
+    python pipeline/build_report.py archives public/data/base.pmtiles public/data/buildings.pmtiles
+    python pipeline/build_report.py heights          # reads data-work/heights_report.json
+
+The heights report is counts and error statistics only; it never prints a footprint or one building's height.
+"""
+from __future__ import annotations
+
+import gzip
+import json
+import os
+import struct
+import sys
+
+from config import WORK_DIR
+
+
+def archive_metadata(path: str) -> tuple[int, int, dict]:
+    """(min zoom, max zoom, metadata JSON) of a PMTiles v3 archive, read from its fixed 127-byte header."""
+    with open(path, "rb") as f:
+        header = f.read(127)
+        if header[:7] != b"PMTiles" or header[7] != 3:
+            raise ValueError(f"{path} is not a PMTiles v3 archive")
+        metadata_offset, metadata_length = struct.unpack_from("<QQ", header, 24)
+        internal_compression, min_zoom, max_zoom = header[97], header[100], header[101]
+        f.seek(metadata_offset)
+        raw = f.read(metadata_length)
+    if internal_compression == 2:
+        raw = gzip.decompress(raw)
+    return min_zoom, max_zoom, json.loads(raw)
+
+
+def archives(paths: list[str]) -> None:
+    for path in paths:
+        min_zoom, max_zoom, meta = archive_metadata(path)
+        size_mb = os.path.getsize(path) / 1e6
+        print(f"\n**{os.path.basename(path)}**: {size_mb:.1f} MB, zoom {min_zoom} to {max_zoom}")
+        print(f"\nCredit line: {meta.get('attribution', '')}\n")
+        print("| layer | zooms |\n|---|---|")
+        for layer in meta.get("vector_layers", []):
+            print(f"| {layer['id']} | {layer.get('minzoom')} to {layer.get('maxzoom')} |")
+        # GitHub refuses a file over 100 MB, and the data lives in a git branch.
+        if size_mb > 95:
+            print(f"\n**Warning:** {size_mb:.1f} MB is close to GitHub's 100 MB limit for one file.")
+
+
+def heights() -> None:
+    with open(os.path.join(WORK_DIR, "heights_report.json"), encoding="utf-8") as f:
+        report = json.load(f)
+    b = report["buildings"]
+    print("\n## Building heights (measured with every source that was downloaded)\n")
+    print(f"Order of sources: {', '.join(report['ladder'])}. Tel Aviv footprints read: {report['tlv_footprints']:,}.\n")
+    print("| height from | buildings |\n|---|---|")
+    for source, n in b["by_source"].items():
+        print(f"| {source} | {n:,} |")
+    print(f"\nBuildings with a height: {b['with_height_share']:.2%} of {b['features']:,}.")
+    print(f"Overture footprints matched to a Tel Aviv footprint: {b['tlv_matched']:,}; "
+          f"of those, {b['tlv_matched_but_outranked']:,} kept an OpenStreetMap value because it ranks higher.\n")
+    print("OpenStreetMap value minus measured height, on footprints covered at least 80% by one municipal footprint:\n")
+    print("| OpenStreetMap value | buildings | median (m) | mean absolute error (m) | RMSE (m) |\n|---|---|---|---|---|")
+    for source, s in b["osm_minus_measured_m"].items():
+        if s["n"]:
+            print(f"| {source} | {s['n']:,} | {s['median']:+.2f} | {s['mae']:.2f} | {s['rmse']:.2f} |")
+        else:
+            print(f"| {source} | 0 | | | |")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) >= 3 and sys.argv[1] == "archives":
+        archives(sys.argv[2:])
+    elif len(sys.argv) == 2 and sys.argv[1] == "heights":
+        heights()
+    else:
+        sys.exit(__doc__)

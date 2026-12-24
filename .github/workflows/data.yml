@@ -1,0 +1,120 @@
+name: Build map data
+# Builds base.pmtiles and buildings.pmtiles on GitHub's machines, which can reach every source the
+# pipeline reads. Terrain is not rebuilt here (its source DEM is not downloadable by a script).
+#
+# On a pull request that touches the pipeline: a dry run. Everything is downloaded, measured and built,
+#   the report goes to the run's summary, and nothing is kept.
+# Started by hand: the result is staged on a branch (default data-staging) as one commit on top of the
+#   live data branch. Publishing is a separate, deliberate step: fast-forward `data` to it, then run the
+#   Pages workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Optional sources allowed into the staged data, comma separated: trails, moag, tlv"
+        default: "trails"
+        type: string
+      branch:
+        description: "Branch to stage the result on (never data or main)"
+        default: "data-staging"
+        type: string
+  pull_request:
+    paths:
+      - ".github/workflows/data.yml"
+      - "pipeline/**"
+permissions:
+  contents: read
+concurrency:
+  group: data-build-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  TIPPECANOE_VERSION: "2.72.0"
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+      - run: pip install -r pipeline/requirements.txt
+      - name: Restore tippecanoe
+        id: tippecanoe
+        uses: actions/cache@v4
+        with:
+          path: ~/tippecanoe-bin
+          key: tippecanoe-${{ env.TIPPECANOE_VERSION }}-${{ runner.os }}
+      # Built from source at a pinned release: the tile-join in the PyPI package crashes on start.
+      - name: Build tippecanoe
+        if: steps.tippecanoe.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q libsqlite3-dev zlib1g-dev
+          git clone --depth 1 --branch "$TIPPECANOE_VERSION" https://github.com/felt/tippecanoe "$RUNNER_TEMP/tippecanoe"
+          make -C "$RUNNER_TEMP/tippecanoe" -j"$(nproc)"
+          mkdir -p ~/tippecanoe-bin
+          cp "$RUNNER_TEMP/tippecanoe/tippecanoe" "$RUNNER_TEMP/tippecanoe/tile-join" ~/tippecanoe-bin/
+      - run: echo "$HOME/tippecanoe-bin" >> "$GITHUB_PATH"
+      - name: Build
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
+          SUMMARY: ${{ github.step_summary }}
+          OUT_DIR: ${{ github.workspace }}/out
+        run: |
+          if [[ "$EVENT" == "workflow_dispatch" ]]; then
+            export PUBLISH="$INPUT_PUBLISH"   # may be empty: then no optional source is staged
+          else
+            # A dry run keeps every source so the whole build is exercised; nothing from it leaves the machine.
+            export PUBLISH="trails,moag,tlv"
+          fi
+          pipeline/build_data.sh
+      - name: Keep the result for staging
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: map-data
+          path: |
+            out/base.pmtiles
+            out/buildings.pmtiles
+          retention-days: 1
+          compression-level: 0
+  stage:
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Refuse a live branch
+        env:
+          BRANCH: ${{ inputs.branch }}
+        run: |
+          case "$BRANCH" in
+            data|main|"") echo "::error::stage on a branch of its own, not '$BRANCH'"; exit 1 ;;
+          esac
+          git check-ref-format --branch "$BRANCH"
+      - uses: actions/checkout@v4
+        with:
+          ref: data
+      - uses: actions/download-artifact@v4
+        with:
+          name: map-data
+          path: .
+      - name: Commit on top of the live data and push to the staging branch
+        env:
+          BRANCH: ${{ inputs.branch }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add base.pmtiles buildings.pmtiles
+          if git diff --cached --quiet; then echo "The build equals the live data; nothing to stage."; exit 0; fi
+          git commit -q -m "Map data: base and buildings rebuilt (optional sources: ${PUBLISH:-none})" \
+            -m "Built by $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID from $GITHUB_SHA."
+          # The staging branch is rewritten by every run. It is always one commit on top of `data`,
+          # so publishing it is a plain fast-forward.
+          git push --force origin "HEAD:refs/heads/$BRANCH"
+          echo "Staged on \`$BRANCH\` as $(git rev-parse --short HEAD), one commit on top of \`data\`." >> "$GITHUB_STEP_SUMMARY"

@@ -27,6 +27,7 @@ arcgis = load("arcgis.py")
 tlv = load("03_tlv_heights.py")
 trails = load("05_marked_trails.py")
 fusion = load("06_fuse_heights.py")
+build_report = load("build_report.py")
 search = load("08_search_index.py")
 
 from shapely.geometry import box, mapping, shape  # noqa: E402
@@ -210,6 +211,26 @@ class SearchIndex(unittest.TestCase):
             self.division("x", subtype="country"),
         ]
         self.assertEqual([p[1] for p in search.build(rows)], ["City A", "City B", "Town", "Village", "Amman"])
+
+
+class ArchiveHeader(unittest.TestCase):
+    def test_metadata_is_read_from_a_pmtiles_header(self):
+        import gzip
+        import struct
+        meta = gzip.compress(json.dumps({"attribution": "x", "vector_layers": [{"id": "roads", "minzoom": 6, "maxzoom": 14}]}).encode())
+        header = bytearray(127)
+        header[:8] = b"PMTiles\x03"
+        struct.pack_into("<QQ", header, 24, 127, len(meta))   # metadata offset and length
+        header[97], header[100], header[101] = 2, 5, 14        # gzip, min zoom, max zoom
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "a.pmtiles")
+            with open(path, "wb") as f:
+                f.write(bytes(header) + meta)
+            self.assertEqual(build_report.archive_metadata(path), (5, 14, {"attribution": "x", "vector_layers": [{"id": "roads", "minzoom": 6, "maxzoom": 14}]}))
+            with open(path, "wb") as f:
+                f.write(b"not an archive" + bytes(200))
+            with self.assertRaises(ValueError):
+                build_report.archive_metadata(path)
 
 
 if __name__ == "__main__":
