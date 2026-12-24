@@ -6,7 +6,9 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { PMTiles, Protocol } from 'pmtiles';
 import { BASE_ARCHIVE, COUNTRY_BOUNDS, DATA_BASE, MAX_BOUNDS } from './config';
 import { applyLang, getLang } from './i18n';
+import { smoothEdges } from './quality';
 import { LightScaleControl } from './scale';
+import { pixelRatio, settings } from './settings';
 import { buildStyle } from './style';
 import { shareTiles, type TileLoader } from './tiles';
 import { initUi } from './ui';
@@ -34,7 +36,8 @@ function main(): void {
 
   const map = new MlMap({
     container: 'map',
-    style: buildStyle(),
+    style: buildStyle(getLang()),
+    // public/poster-home.webp is a picture from this camera; after a change: npm run poster.
     center: [35.05, 31.4],
     zoom: 6.8,
     pitch: 35,
@@ -45,6 +48,8 @@ function main(): void {
     hash: true,
     attributionControl: false,
     cooperativeGestures: embed,
+    pixelRatio: pixelRatio(),
+    canvasContextAttributes: { antialias: smoothEdges(settings.quality, devicePixelRatio) },
   });
 
   // Controls sit opposite the panel: panel at inline-start, controls at inline-end.
@@ -70,6 +75,15 @@ function main(): void {
     fullMap();
     for (const type of ['click', 'auxclick', 'contextmenu', 'focus']) link.addEventListener(type, fullMap);
   }
+
+  // The picture shown while the map loads (index.html) goes when the map is whole, or as soon as the visitor moves it.
+  const poster = document.getElementById('poster');
+  const reveal = (): void => {
+    poster?.classList.add('gone');
+    setTimeout(() => poster?.remove(), 500);
+  };
+  map.once('load', reveal);
+  map.once('movestart', reveal);
 
   map.on('error', (e) => console.error('map error:', e.error?.message ?? e));
   map.once('load', () => initUi(map, base, shared));

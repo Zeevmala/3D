@@ -80,11 +80,16 @@ load time.
 
 Each pull request adds a column. Same commands, same machine without a graphics card, so only numbers that carry over are here.
 
-| City view | Before (`35a80e6`) | Close-up tier | Sun and shadows | Drawn facades |
-|---|---|---|---|---|
-| Close-up detail loaded around the camera | 0 km² | 34.4 km² in 8 tiles | 34.4 km² | 34.4 km² |
-| Downloaded before the first live frame | 1.45 MB, 30 requests | 1.68 MB, 36 requests | 1.68 MB, 37 requests | 1.69 MB, 37 requests |
-| Graphics memory asked for, 1280 x 720 | 191 MB | 209 MB | 275 MB | 290 MB |
-| Draw calls, triangles per frame, camera still | 28 and 350,000 | 54 and 337,000 | 55 and 466,000 | 55 and 466,000 |
-| Draw calls, triangles per frame, camera moving | not measured | not measured | about 255 and 1.45 million | about 255 and 1.45 million |
-| Startup code (`npm run budget`) | 465.9 KB | 466.0 KB | 466.0 KB | 466.3 KB |
+| City view | Before (`35a80e6`) | Close-up tier | Sun and shadows | Drawn facades | Sign, labels, picture, quality |
+|---|---|---|---|---|---|
+| Close-up detail loaded around the camera | 0 km² | 34.4 km² in 8 tiles | 34.4 km² | 34.4 km² | 34.4 km² |
+| Downloaded before the first live frame | 1.45 MB, 30 requests | 1.68 MB, 36 requests | 1.68 MB, 37 requests | 1.69 MB, 37 requests | 1.82 MB, 40 requests |
+| Graphics memory asked for, 1280 x 720 | 191 MB | 209 MB | 275 MB | 290 MB | 290 MB, and about 29 MB of edge samples the count does not see |
+| Draw calls, triangles per frame, camera still | 28 and 350,000 | 54 and 337,000 | 55 and 466,000 | 55 and 466,000 | 55 and 466,000 |
+| Draw calls, triangles per frame, camera moving | not measured | not measured | about 255 and 1.45 million | about 255 and 1.45 million | about 255 and 1.45 million on High |
+| Startup code (`npm run budget`) | 465.9 KB | 466.0 KB | 466.0 KB | 466.3 KB | 468.0 KB |
+| Edge samples per pixel, screen of one pixel per CSS pixel | 0 | 0 | 0 | 0 | 4 |
+| Stops of the path that name a street | 0 of 21 | 0 | 0 | 0 | 18 of 21 (the rest are over the Azrieli block, far from any) |
+| Labels in the Hebrew interface | English | English | English | English | Hebrew |
+| Controls under 24 px | 1 | 1 | 1 | 1 | 0 |
+| Downloaded before the first live frame, home view | 4.53 MB, 43 requests | | | | 4.61 MB, 44 requests (the opening picture is 79 KB) |

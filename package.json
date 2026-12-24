@@ -10,6 +10,7 @@
     "data:pull": "node scripts/pull-data.mjs",
     "test": "node --test tests/*.test.mjs",
     "budget": "node scripts/check-budget.mjs",
+    "poster": "node scripts/make-poster.mjs",
     "bench": "npm run build && node bench/run.mjs",
     "render-check": "node bench/render-check.mjs"
   },

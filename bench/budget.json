@@ -1,5 +1,5 @@
 {
   "country": { "colours": { "min": 30 }, "dominantShare": { "max": 0.5 }, "requests": { "max": 30 }, "mb": { "max": 3.5 }, "gpuMb": { "max": 170 } },
-  "telaviv": { "colours": { "min": 30 }, "dominantShare": { "max": 0.5 }, "buildingShare": { "min": 0.2 }, "requests": { "max": 40 }, "mb": { "max": 1.9 }, "gpuMb": { "max": 280 } },
+  "telaviv": { "colours": { "min": 30 }, "dominantShare": { "max": 0.5 }, "buildingShare": { "min": 0.2 }, "requests": { "max": 45 }, "mb": { "max": 2 }, "gpuMb": { "max": 280 } },
   "masada": { "colours": { "min": 30 }, "dominantShare": { "max": 0.5 }, "requests": { "max": 75 }, "mb": { "max": 3.2 }, "gpuMb": { "max": 400 } }
 }

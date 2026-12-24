@@ -9,6 +9,12 @@ const STRINGS = {
   buildings: { he: 'מבנים', en: 'Buildings' },
   facades: { he: 'חזיתות מצוירות מקרוב', en: 'Drawn facades up close' },
   facadeHint: { he: 'מזום 15 החזיתות מצוירות לפי סוג המבנה ומספר הקומות, לא מצולמות. אפור: גובה לא ידוע.', en: 'From zoom 15 facades are drawn from building type and floors, not photographed. Grey: height unknown.' },
+  quality: { he: 'איכות תצוגה', en: 'Picture quality' },
+  qualityAuto: { he: 'אוטומטית', en: 'Auto' },
+  qualityHigh: { he: 'גבוהה', en: 'High' },
+  qualityLow: { he: 'נמוכה', en: 'Low' },
+  qualityOff: { he: 'מבנים פשוטים', en: 'Off (plain blocks)' },
+  qualityHint: { he: 'החלקת הקצוות משתנה בטעינה הבאה.', en: 'Edge smoothing changes on the next load.' },
   labels: { he: 'שמות יישובים', en: 'Place names' },
   imagery: { he: 'צילום אוויר (אופק)', en: 'Aerial imagery (Ofek)' },
   legendTitle: { he: 'גובה מבנה (מ׳)', en: 'Building height (m)' },
@@ -36,7 +42,7 @@ const STRINGS = {
 
 export type StringKey = keyof typeof STRINGS;
 
-// English is the default; map labels are English in both UI languages.
+// English is the default. Map labels follow the interface language (style.ts).
 let current: Lang = new URLSearchParams(location.search).get('lang') === 'he' ? 'he' : 'en';
 
 export const getLang = (): Lang => current;

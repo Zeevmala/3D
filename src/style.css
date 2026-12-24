@@ -19,6 +19,21 @@
 html, body { height: 100%; margin: 0; }
 #map { position: fixed; inset: 0; background: #e4dcc6; }
 
+/* Drawn from the opening camera (main.ts): the same place in the middle and the same scale. The map zooms in on
+   windows wider than 1,564 px, because it may not show past its bounds; the picture grows along. */
+#poster {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: max(1760px, 112.6vw);
+  max-width: none;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 1;
+  transition: opacity 0.4s;
+}
+#poster.gone { opacity: 0; }
+
 #panel {
   position: fixed;
   inset-block-start: 12px;
@@ -49,12 +64,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .ghost:hover, .chips button:hover { border-color: var(--accent); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chips button { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 0.84rem; min-height: 34px; }
-button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.row { display: flex; justify-content: space-between; font-size: 0.86rem; }
+.row { display: flex; align-items: center; min-height: 24px; justify-content: space-between; font-size: 0.86rem; }
 output { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
-input[type='range'] { width: 100%; accent-color: var(--accent); margin: 6px 0 10px; }
-.check[hidden], section[hidden] { display: none; }
+input[type='range'] { width: 100%; height: 24px; accent-color: var(--accent); margin: 6px 0 10px; }
+#quality-row { margin-block-end: 6px; }
+#quality { font: inherit; color: inherit; padding: 4px 8px; min-height: 30px; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+.check[hidden], section[hidden], .hint[hidden] { display: none; }
 .check { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; padding: 4px 0; }
 .check input { accent-color: var(--accent); width: 16px; height: 16px; }
 
@@ -94,6 +111,30 @@ input[type='range'] { width: 100%; accent-color: var(--accent); margin: 6px 0 10
   z-index: 1;
 }
 #readout:empty { display: none; }
+
+#street-sign {
+  position: fixed;
+  inset-block-end: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
+  padding: 7px 20px 8px;
+  text-align: center;
+  color: #fff;
+  background: #1d4e79;
+  border: 2px solid #fff;
+  border-radius: 8px;
+  box-shadow: 0 2px 10px rgba(42, 38, 34, 0.35);
+  pointer-events: none;
+  z-index: 1;
+  transition: opacity 0.25s, visibility 0.25s;
+}
+#street-sign[hidden] { display: block; opacity: 0; visibility: hidden; }
+#street-sign span { display: block; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#street-sign span:first-child { font-size: 1.15rem; font-weight: 600; }
+#street-sign span:last-child { font-size: 0.85rem; }
+
+@media (prefers-reduced-motion: reduce) { #poster, #street-sign { transition: none; } }
 
 .maplibregl-popup-content { font-family: inherit; border-radius: 10px; padding: 10px 14px; font-size: 0.85rem; }
 /* Embedded in another page (?embed=1): the map, its credits and a way out to the full map. */

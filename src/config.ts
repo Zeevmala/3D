@@ -31,6 +31,9 @@ export const COUNTRY_BOUNDS: LngLatBoundsLike = [[34.2, 29.45], [35.9, 33.35]];
 /** Extent of the low-zoom surround (pipeline WIDE_BBOX); panning stops here. */
 export const MAX_BOUNDS: LngLatBoundsLike = [[29.5, 26.8], [40.6, 35.8]];
 
+/** What public/streets-tlv.json covers (scripts/build-streets.py): Tel Aviv-Yafo and its neighbours. */
+export const STREET_BOUNDS: [number, number, number, number] = [34.735, 32.025, 34.855, 32.15];
+
 export interface Preset {
   id: string;
   he: string;

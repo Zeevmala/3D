@@ -13,6 +13,7 @@ import {
   type IUniform, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, RedFormat, RepeatWrapping, Scene, SRGBColorSpace,
   UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
+import { type Drawing, STEPS } from '../quality';
 import { readLighting, sunPosition } from '../tools/sun';
 import { castsInto, type Cascade, fitCascades } from './cascades';
 import { MetreCamera } from './camera';
@@ -36,13 +37,15 @@ export interface CloseupOptions {
   onReady(ready: boolean): void;
 }
 
-export const REACH = { detail: 3000, backdrop: 11000 };
-const HAZE = { start: 4500, end: 10500 };
+/** The ground heights we ask MapLibre for reach this far, whatever the quality. */
+const GROUND_REACH = 11000;
+/** Haze thickens between these shares of the reach, so buildings fade out before they stop. */
+const HAZE = { start: 0.41, end: 0.955 };
 const PARAPET_M = 0.9;
 /** With no sun time set, shadows are those of this moment: a real afternoon sun, and the same in every session. */
 const RESTING_SUN = new Date('2026-09-22T12:30:00Z');
-/** Three pictures of 2048 x 2048: about 0.2 to 0.4 m a texel beside a street-level camera, 1 to 3 m at the far end. */
-const SHADOWS = { count: 3, size: 2048, far: 3500 };
+/** Three pictures, 2048 x 2048 each at best: about 0.2 to 0.4 m a texel beside a street-level camera, 1 to 3 m at the far end. */
+const SHADOWS = { count: 3, far: 3500 };
 /** Heights that can throw or catch a shadow, metres below and above the ground at the map's centre. */
 const SHADOW_LAYER = { below: 40, above: 160 };
 /** The sheet that carries the shadows on the ground: this many steps a side, 65,025 corners. */
@@ -86,7 +89,10 @@ export class CloseupLayer implements CustomLayerInterface {
   private readonly casters = new Scene();
   private readonly sunCamera = new Camera();
   private shadowTarget: WebGLRenderTarget | null = null;
-  private shadowSize: number = SHADOWS.size;
+  /** Side of one shadow picture as drawn: the wanted one, or less where the card has a limit. */
+  private shadowSize = 0;
+  /** How much to draw (quality.ts). Taken up at the next frame. */
+  drawing: Drawing = STEPS[0];
   /** What the shadow pictures were last drawn from; the same again needs no new pictures. */
   private shadowKey = '';
   private changes = 0;
@@ -109,7 +115,7 @@ export class CloseupLayer implements CustomLayerInterface {
       uRamp: { value: options.ramp.map(([h, c]) => new Vector4(h, ...linear(c))) }, uUnknown: { value: new Vector3(...linear(options.unknownColour)) },
       uEye: { value: new Vector3() }, uSun: { value: new Vector3(0, 0, 1) }, uSunColour: { value: new Vector3(1.1, 1.02, 0.88) },
       uSkyColour: { value: new Vector3(0.3, 0.35, 0.43) }, uBounce: { value: new Vector3(0.2, 0.18, 0.15) },
-      uHaze: { value: new Vector3(...linear('#efeae0')) }, uHazeRange: { value: new Vector2(HAZE.start, HAZE.end) },
+      uHaze: { value: new Vector3(...linear('#efeae0')) }, uHazeRange: { value: new Vector2() },
       uPlaster: { value: PLASTER.map((c) => new Vector3(...linear(c))) }, uFacades: { value: 1 }, uArt: { value: null }, uNight: { value: 0 },
       uShadow: { value: null }, uShadowMatrix: { value: Array.from({ length: SHADOWS.count }, () => new Matrix4()) },
       uShadowTexel: { value: new Array(SHADOWS.count).fill(1) }, uShadowOn: { value: 0 }, uShadowFar: { value: SHADOWS.far },
@@ -167,10 +173,25 @@ export class CloseupLayer implements CustomLayerInterface {
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, GROUND_TEXELS, GROUND_TEXELS);
     for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
     this.uniforms.uGround.value = new ExternalTexture(this.groundTexture);
+    this.makeShadowTarget(gl);
+    this.uniforms.uArt.value = facadeTexture(this.renderer.capabilities.getMaxAnisotropy());
+    map.on('terrain', this.staleGround);
+    map.on('sourcedata', this.staleGroundData);
+    map.on('moveend', this.onMoveEnd);
+    const { defaultHeight, metresPerFloor } = this.options;
+    this.store = new TileStore<Cell>(this.options.load, { defaultHeight, metresPerFloor }, (m, t) => this.makeCell(m, t), (c) => this.dropCell(c), () => map.triggerRepaint());
+  }
+
+  /** The texture the shadow pictures go into, made again when the quality asks for another size. */
+  private makeShadowTarget(gl: WebGL2RenderingContext): void {
     // The pictures lie side by side, and many phones stop at 4,096 texels across: they get smaller ones.
     const { count } = SHADOWS;
-    while (this.shadowSize * count > (gl.getParameter(gl.MAX_TEXTURE_SIZE) as number)) this.shadowSize /= 2;
-    const size = this.shadowSize;
+    let size = this.drawing.shadows;
+    while (size * count > (gl.getParameter(gl.MAX_TEXTURE_SIZE) as number)) size /= 2;
+    if (size === this.shadowSize) return;
+    this.shadowSize = size;
+    this.shadowKey = '';
+    this.dropShadowTarget();
     const depthTexture = new DepthTexture(count * size, size, UnsignedIntType);
     // The card compares and averages by itself: a lookup answers "how much of this is nearer", not a depth.
     depthTexture.compareFunction = LessEqualCompare;
@@ -178,12 +199,11 @@ export class CloseupLayer implements CustomLayerInterface {
     // Only the depth is used. A colour part must exist, so it is the smallest there is.
     this.shadowTarget = new WebGLRenderTarget(count * size, size, { depthTexture, format: RedFormat, minFilter: NearestFilter, magFilter: NearestFilter });
     this.uniforms.uShadow.value = depthTexture;
-    this.uniforms.uArt.value = facadeTexture(this.renderer.capabilities.getMaxAnisotropy());
-    map.on('terrain', this.staleGround);
-    map.on('sourcedata', this.staleGroundData);
-    map.on('moveend', this.onMoveEnd);
-    const { defaultHeight, metresPerFloor } = this.options;
-    this.store = new TileStore<Cell>(this.options.load, { defaultHeight, metresPerFloor }, (m, t) => this.makeCell(m, t), (c) => this.dropCell(c), () => map.triggerRepaint());
+  }
+
+  private dropShadowTarget(): void {
+    this.shadowTarget?.depthTexture?.dispose();
+    this.shadowTarget?.dispose();
   }
 
   onRemove(map: MlMap, gl: WebGL2RenderingContext): void {
@@ -193,8 +213,7 @@ export class CloseupLayer implements CustomLayerInterface {
     this.store?.destroy();
     gl.deleteTexture(this.groundTexture);
     (this.uniforms.uArt.value as DataArrayTexture | null)?.dispose();
-    this.shadowTarget?.depthTexture?.dispose();
-    this.shadowTarget?.dispose();
+    this.dropShadowTarget();
     for (const m of [this.wallMaterials, this.roofMaterials, this.casterMaterials].flatMap((set) => Object.values(set))) m.dispose();
     for (const { geometry, material } of [this.sheet, this.dusk]) {
       geometry.dispose();
@@ -219,7 +238,9 @@ export class CloseupLayer implements CustomLayerInterface {
     const ground = this.map.queryTerrainElevation(centre) ?? 0;
     this.view.update(args.defaultProjectionData.mainMatrix as ArrayLike<number>, centre, ground);
 
-    const wanted = coverTiles(this.view, REACH, this.store.isDetailed);
+    const reach = this.drawing;
+    (this.uniforms.uHazeRange.value as Vector2).set(HAZE.start * reach.backdrop, HAZE.end * reach.backdrop);
+    const wanted = coverTiles(this.view, reach, this.store.isDetailed);
     const { show, complete } = this.store.want(wanted);
     this.complete = complete;
     if (show.length !== this.shownTiles.length || show.some((e, i) => e.tile !== this.shownTiles[i])) this.changes++;
@@ -228,6 +249,7 @@ export class CloseupLayer implements CustomLayerInterface {
     if (complete) this.setReady(true);
 
     this.drawGround(gl, args);
+    this.makeShadowTarget(gl);
     this.uniforms.uGroundDefault.value = ground;
     this.view.eyeVector(this.uniforms.uEye.value as Vector3);
     this.readLight();
@@ -242,7 +264,7 @@ export class CloseupLayer implements CustomLayerInterface {
    */
   private drawGround(gl: WebGL2RenderingContext, args: CustomRenderMethodInput): void {
     const { origin, metres, eye } = this.view;
-    const half = REACH.backdrop / metres;
+    const half = GROUND_REACH / metres;
     // The square is centred half way between the camera and what it looks at.
     const [cx, cy] = [origin.x + eye[0] / 2 / metres, origin.y - eye[1] / 2 / metres];
     const [minX, minY, maxX, maxY] = this.groundBounds;

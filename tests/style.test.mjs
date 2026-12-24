@@ -24,8 +24,8 @@ const { OVERLAYS } = await import('../src/overlays.ts');
 const { BASE_TILES } = await import('../src/config.ts');
 
 /** The style as it stands once buildings are loaded and every overlay is switched on. */
-function fullStyle() {
-  const style = buildStyle();
+function fullStyle(lang) {
+  const style = buildStyle(lang);
   style.sources.buildings = buildingsSource();
   const at = style.layers.findIndex((layer) => layer.id === FIRST_LABEL_LAYER);
   style.layers.splice(at, 0, ...buildingLayers());
@@ -37,8 +37,7 @@ function fullStyle() {
 }
 
 test('the full style is valid MapLibre style JSON', () => {
-  const errors = validateStyleMin(fullStyle());
-  assert.deepEqual(errors.map((e) => e.message), []);
+  for (const lang of ['en', 'he']) assert.deepEqual(validateStyleMin(fullStyle(lang)).map((e) => e.message), []);
 });
 
 test('every layer reads a source that exists, and base layers stop where their data stops', () => {
