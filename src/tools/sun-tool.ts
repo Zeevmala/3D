@@ -1,12 +1,12 @@
 /**
- * Sun slider: pick a date and an hour, and the hillshade and the light on the buildings turn to where the
- * sun stands then. The map casts no shadows; this shows which slopes and facades face the sun.
+ * Sun slider: pick a date and an hour, and the hillshade, the sky and the light on the buildings turn to where the
+ * sun stands then. From zoom 15 the buildings cast their shadows at that hour (closeup/), which reads the map's light.
  */
-import { DEFAULT_LIGHT, HILLSHADE_DIRECTION, HILLSHADE_EXAGGERATION } from '../style';
+import { DEFAULT_LIGHT, DEFAULT_SKY, HILLSHADE_DIRECTION, HILLSHADE_EXAGGERATION } from '../style';
 import { el, openCard } from './card';
 import type { ToolContext } from './context';
 import { tt } from './strings';
-import { dateToLocalTime, localTimeToDate, sunLighting, sunPosition } from './sun';
+import { dateToLocalTime, localTimeToDate, sunLighting, sunPosition, sunSky } from './sun';
 
 /** The sun time in force, `YYYY-MM-DDTHH:MM` Israel wall time, or null while the default light is on. */
 let current: string | null = null;
@@ -29,6 +29,7 @@ export function setSunTime(ctx: ToolContext, text: string | null): { azimuth: nu
     map.setPaintProperty('hillshade', 'hillshade-illumination-direction', HILLSHADE_DIRECTION);
     map.setPaintProperty('hillshade', 'hillshade-exaggeration', HILLSHADE_EXAGGERATION);
     map.setLight(DEFAULT_LIGHT);
+    map.setSky(DEFAULT_SKY);
     return null;
   }
   current = text;
@@ -38,6 +39,8 @@ export function setSunTime(ctx: ToolContext, text: string | null): { azimuth: nu
   map.setPaintProperty('hillshade', 'hillshade-illumination-direction', lighting.hillshadeDirection);
   map.setPaintProperty('hillshade', 'hillshade-exaggeration', lighting.hillshadeExaggeration);
   map.setLight({ anchor: 'map', position: lighting.lightPosition, intensity: lighting.lightIntensity });
+  const { sky, horizon, fog } = sunSky(sun);
+  map.setSky({ ...DEFAULT_SKY, 'sky-color': sky, 'horizon-color': horizon, 'fog-color': fog });
   return sun;
 }
 

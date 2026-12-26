@@ -18,6 +18,9 @@ npm run dev        # http://localhost:5173
 npm run build      # typecheck + static build in dist/
 npm test           # unit tests (Node 22.18+)
 npm run budget     # after a build: fails if startup code grows past budget.json
+npm run render-check  # after a build: draws three views in a browser, fails if one is blank or over bench/budget.json
+npm run poster     # after a build: takes the picture shown while the map loads; run it when the opening view changes
+npm run bench      # measures frame rate, load and memory on this computer, then on a phone (docs/scorecard.md)
 ```
 
 Pushing to `main` deploys to GitHub Pages via `.github/workflows/pages.yml`, which builds the app and
@@ -37,7 +40,7 @@ them is in the startup budget; only the buttons are.
 | Search | Place names in Hebrew and English. | `public/search-index.json` (about 80 KB compressed), fetched when the box first gets focus. No geocoder, so no street addresses. |
 | Measure & profile | Click to draw a line: geodesic length; click the first point to close it: area in m², dunam and km²; an elevation profile with lowest, highest, climb and descent. | Length by Vincenty's formula on WGS84, area on the authalic sphere. Heights are read from the terrain tiles themselves (`src/tools/dem.ts`), which come from the browser's cache when the map has drawn them. |
 | Import track | A GPX or GeoJSON file is drawn on the terrain and gets the same length and profile. | Read in the browser. The file is not uploaded anywhere. |
-| Sun | A date and an hour turn the hillshade and the light on the buildings to the sun's direction. | NOAA's solar position equations, for the centre of the view, in Israel time. The map casts no shadows. |
+| Sun | A date and an hour turn the hillshade, the sky and the light on the buildings to the sun's direction. From zoom 15 buildings cast shadows. | NOAA's solar position equations, for the centre of the view, in Israel time. A shadow is as long as its building's height is right, and most heights are the 9 m default. Hills cast none. |
 | Tour | The camera flies through the preset views; any touch of the map stops it. | `PRESETS` in `src/config.ts`. |
 | Share | A link to the view, a share sheet where the device has one, and an `<iframe>` snippet. | The address itself, see below. |
 | Save image | A PNG of the view with the data credits written into it. | The map's own frame. |
@@ -68,9 +71,10 @@ else.
 | Concern | Choice | Why |
 |---|---|---|
 | Engine | MapLibre GL JS 6.x | Open source, native terrain + `fill-extrusion`. Enough for 2.5D; see the roadmap for where it stops being enough. |
+| Close-up buildings | three.js in a MapLibre custom layer, from zoom 15 | MapLibre's own extrusions are one flat colour each and cannot cast shadows (checked in 6.22). Loaded on first use. |
 | Terrain | Own Terrarium tiles from the Survey of Israel 5 m contour layer (10 m DEM by omap.org.il) | Current and far more detailed than 30 m SRTM, which is used only outside the survey area. |
 | Buildings, water, land cover, roads, places | Own PMTiles cut from a pinned Overture Maps release | No dependency on someone else's tile hosting; only the attributes the map uses. |
-| Labels | English names only; Rubik via the style's `font-faces` | No glyph server. A feature without an English name is not labelled. |
+| Labels | English from the base tiles; in the Hebrew interface, Hebrew from `public/search-index.json`. Rubik via the style's `font-faces` | No glyph server. The tiles carry English names only. A place with no Hebrew name keeps its English one. |
 | Build/hosting | Vite + TypeScript, GitHub Pages; data on an orphan `data` branch | Keeps ~350 MB of binaries out of `main`'s history. |
 
 ```
@@ -86,6 +90,7 @@ pipeline/    builds the data, in this order
   08_search_index.py       Hebrew and English place names -> public/search-index.json (committed to main)
   build_data.sh            steps 01 and 03 to 07 in one go, with a report; what the "Build map data" workflow runs
 scripts/     pull-data.mjs for local development
+bench/       the benchmark and the render check; nothing in it is part of the published app
 tests/       npm test (app) and python -m unittest discover -s tests -p "test_*.py" (pipeline)
 ```
 
@@ -169,6 +174,41 @@ below zoom 14; a click runs one query for click-for-info, on visible layers only
 those files than it allows (each is a request before the first frame). Tools load with `import()` so they
 stay outside that budget (`src/tools/`, wired in `src/ui.ts`); the optional layers (`src/overlays.ts`) do the
 same, and each adds its source only when it is first switched on.
+
+**Two drawings of the same buildings.** From zoom 15 the buildings are drawn by `src/closeup/`, a three.js layer in
+MapLibre's own canvas, from the same tiles. The plain extrusions stay in the style at zero opacity: MapLibre skips
+drawing them but still answers which building is under the pointer, and they return at once if the close-up layer
+cannot run. Tiles nearer than 3 km to the camera are drawn in detail from z14, further ones from z13, and tiles that
+leave the view are dropped, all but the last six. Buildings stand on the ground MapLibre draws: it renders its
+terrain heights into a texture for us, and our shader reads it. `src/closeup/attributes.ts` is the only place that
+knows the property names, so measured heights or a `year_built` show as soon as the data carries them.
+
+**Shadows are pictures taken from the sun.** `src/closeup/cascades.ts` cuts the view into three slices by distance
+and draws the buildings' depth as seen from the sun for each, side by side in one texture; walls, roofs and a
+see-through sheet over MapLibre's ground then look up whether something stands nearer to the sun. The map's light is
+the one place the sun is kept: the slider writes it (`src/tools/sun.ts`) and the close-up layer reads it. With no sun
+time set, the light is a mapmaker's one from the north-west for the plain layers, and a fixed September afternoon
+for the close-up buildings, because a shadow thrown south at noon would look wrong to anyone who lives there.
+
+**Facades are drawn, not photographed.** `src/closeup/facade-art.ts` paints eleven patterns with rectangles when the
+close-up layer starts, so nothing is downloaded and there is no licence to track (they are original and CC0).
+`src/closeup/facades.ts` picks one per building from its use, floors and, once published, `year_built`. They illustrate
+a type of building and are no record of the real one. A building of unknown height always gets the plain pattern in
+grey. "Drawn facades up close" in the panel turns them off and brings the legend's height colours back.
+
+**Quality.** `src/quality.ts` holds the steps: pixels per CSS pixel, shadow size, and how far buildings are drawn. Auto
+starts high and steps down when the middle frame of a run on the move takes over 36 ms, never up again in that visit
+(`src/closeup/governor.ts`). Off keeps the plain blocks and downloads no close-up code. `?quality=high` in the address
+overrides the panel. Edge smoothing (four samples a pixel) can only be asked for when the canvas is made, so a change
+of quality reaches it at the next load.
+
+**The street sign has its own names.** The road tiles carry none, so `scripts/build-streets.py` cuts
+`public/streets-tlv.json` from Overture's road segments (OpenStreetMap names) for Tel Aviv-Yafo and its neighbours. It is
+fetched on arrival at zoom 15. Names in the road tiles would let the sign cover the country.
+
+**A picture comes first.** `index.html` shows `public/poster-home.webp`, taken from the opening camera, until the map can
+take its place. The opening camera depends on the window, so the page works it out ahead of the map and lays the picture
+over it with one projective transform; the render check fails if the two differ. A link to another view has no picture.
 
 **The pan limit is also a zoom limit.** MapLibre keeps the viewport inside `maxBounds`, so a tight
 box around a tall, narrow country stops a wide screen from zooming out far enough. That is the

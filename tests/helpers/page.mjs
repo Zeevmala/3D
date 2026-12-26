@@ -224,6 +224,7 @@ export class FakeMap {
   removeSource(id) { this.sources.delete(id); return this.record('removeSource', id); }
   queryRenderedFeatures(geometry, options) { this.record('queryRenderedFeatures', geometry, options); return this.rendered.filter((f) => options.layers.includes(f.layer.id)); }
   setPaintProperty(...args) { return this.record('setPaintProperty', ...args); }
+  setSky(sky) { return this.record('setSky', sky); }
   setLight(light) { return this.record('setLight', light); }
   flyTo(...args) { return this.record('flyTo', ...args); }
   easeTo(...args) { return this.record('easeTo', ...args); }

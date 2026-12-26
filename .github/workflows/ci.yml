@@ -17,6 +17,33 @@ jobs:
       - run: bash .factory/check.sh test build
       # Fails if the code downloaded before the first frame grows past budget.json.
       - run: npm run budget
+  # Draws the built map in a real browser and fails if a view is blank or bench/budget.json is broken. The runner
+  # has no graphics card, so nothing here is a frame rate or a load time (docs/scorecard.md says what is held where).
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Built before the data arrives: Vite would otherwise copy all of it into dist/.
+      - run: npm run build
+      - uses: actions/checkout@v4
+        with:
+          ref: data
+          path: public/data
+      - run: npm run render-check
+      # Withholds the map data and expects the check to fail: a check that cannot fail proves nothing.
+      - run: npm run render-check -- --self-test
+        if: success() || failure()
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: render-check
+          path: bench/results/render-check
   pipeline:
     runs-on: ubuntu-latest
     steps:

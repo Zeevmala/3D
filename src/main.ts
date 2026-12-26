@@ -4,9 +4,11 @@ import { addProtocol, AttributionControl, Map as MlMap, NavigationControl, setWo
 // MapLibre 6 is ESM-only and ships its worker as a separate module; have Vite bundle it and hand over the URL.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { PMTiles, Protocol } from 'pmtiles';
-import { BASE_ARCHIVE, COUNTRY_BOUNDS, MAX_BOUNDS } from './config';
+import { BASE_ARCHIVE, COUNTRY_BOUNDS, DATA_BASE, MAX_BOUNDS } from './config';
 import { applyLang, getLang } from './i18n';
+import { smoothEdges } from './quality';
 import { LightScaleControl } from './scale';
+import { pixelRatio, settings } from './settings';
 import { buildStyle } from './style';
 import { shareTiles, type TileLoader } from './tiles';
 import { initUi } from './ui';
@@ -23,7 +25,8 @@ function main(): void {
   // The base archive is read by three sources (style.ts); register it here so the panel can ask it which layers it holds.
   const base = new PMTiles(BASE_ARCHIVE);
   protocol.add(base);
-  const shared = shareTiles(protocol.tile as unknown as TileLoader, (url) => url.startsWith(`pmtiles://${BASE_ARCHIVE}/`));
+  const shared = shareTiles(protocol.tile as unknown as TileLoader, (url) => url.startsWith(`pmtiles://${DATA_BASE}`), 64);
+  // Shared by both archives: the base map's three sources read the same tiles, and so do the plain and the close-up buildings.
   addProtocol('pmtiles', shared as unknown as Parameters<typeof addProtocol>[1]);
 
   // Keep the country clear of the control panel, which sits at the inline-start edge on wide screens.
@@ -31,9 +34,11 @@ function main(): void {
   // Extra bottom padding: the fit is computed for a top-down view, and pitch pushes the south edge off-screen.
   const padding = { top: 30, bottom: 110, left: getLang() === 'he' ? 30 : panelPad, right: getLang() === 'he' ? panelPad : 30 };
 
+  // Asked before the map exists: with `hash: true` it writes its own # into the address as it is made.
+  const linked = location.hash.length > 1;
   const map = new MlMap({
     container: 'map',
-    style: buildStyle(),
+    style: buildStyle(getLang()),
     center: [35.05, 31.4],
     zoom: 6.8,
     pitch: 35,
@@ -44,6 +49,8 @@ function main(): void {
     hash: true,
     attributionControl: false,
     cooperativeGestures: embed,
+    pixelRatio: pixelRatio(),
+    canvasContextAttributes: { antialias: smoothEdges(settings.quality, devicePixelRatio) },
   });
 
   // Controls sit opposite the panel: panel at inline-start, controls at inline-end.
@@ -54,7 +61,8 @@ function main(): void {
   map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
 
   // A shared link (URL hash) wins; otherwise frame the whole country.
-  if (!location.hash) map.fitBounds(COUNTRY_BOUNDS, { padding, pitch: 35, duration: 0 });
+  // index.html works the same view out for the picture it shows first.
+  if (!linked) map.fitBounds(COUNTRY_BOUNDS, { padding, pitch: 35, duration: 0 });
 
   if (embed) {
     const link = document.getElementById('full-map') as HTMLAnchorElement;
@@ -70,8 +78,17 @@ function main(): void {
     for (const type of ['click', 'auxclick', 'contextmenu', 'focus']) link.addEventListener(type, fullMap);
   }
 
+  // The picture shown while the map loads (index.html) goes when the map is whole, or as soon as the visitor moves it.
+  const poster = document.getElementById('poster');
+  const reveal = (): void => {
+    poster?.classList.add('gone');
+    setTimeout(() => poster?.remove(), 500);
+  };
+  map.once('load', reveal);
+  map.once('movestart', reveal);
+
   map.on('error', (e) => console.error('map error:', e.error?.message ?? e));
-  map.once('load', () => initUi(map, base));
+  map.once('load', () => initUi(map, base, shared));
 
   // Exposed for debugging and automated checks.
   (window as unknown as { map: MlMap }).map = map;

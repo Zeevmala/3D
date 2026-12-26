@@ -12,6 +12,7 @@ import {
   TERRAIN_TILES,
   WIDE_BOUNDS,
 } from './config';
+import type { Lang } from './i18n';
 import { OFEK_ENABLED, OFEK_SOURCE_ID, ofekLayer, ofekSource } from './ofek';
 
 const FONT = ['Rubik Regular'];
@@ -20,11 +21,17 @@ const FONT_BOLD = ['Rubik SemiBold'];
 /** Layer ids toggled from the UI. */
 export const BUILDING_LAYERS = ['buildings-flat', 'buildings-3d', 'building-parts-3d'];
 export const LABEL_LAYERS = ['label-city', 'label-town', 'label-hood'];
+/** Place names of the Hebrew interface; empty until places-he.ts fills it. */
+export const HEBREW_PLACES_SOURCE = 'places-he';
 export const QUERYABLE_BUILDING_LAYERS = ['buildings-3d', 'building-parts-3d'];
 /** Lowest label layer; buildings are inserted just below it. */
 export const FIRST_LABEL_LAYER = 'label-hood';
 /** Zoom at which the 3D extrusions start (the flat footprints start one level earlier). */
 export const BUILDINGS_3D_MINZOOM = 14;
+
+/** The three.js close-up tier (closeup/): its layer, and the zoom at which it takes over from the extrusions. */
+export const CLOSEUP_LAYER = 'closeup-buildings';
+export const CLOSEUP_MINZOOM = 15;
 
 /** Height ramp stops shared with the legend. Sequential, light to dark, single hue family. */
 export const HEIGHT_RAMP: [number, string][] = [
@@ -42,6 +49,15 @@ export const DEFAULT_LIGHT: LightSpecification = { anchor: 'map', position: [1.3
 /** Degrees clockwise from north; 335 is MapLibre's default, written out so it can be restored. */
 export const HILLSHADE_DIRECTION = 335;
 export const HILLSHADE_EXAGGERATION = 0.45;
+export const DEFAULT_SKY = {
+  'sky-color': '#8fc2ee',
+  'horizon-color': '#f1ede4',
+  'fog-color': '#efeae0',
+  'fog-ground-blend': 0.6,
+  'horizon-fog-blend': 0.7,
+  'sky-horizon-blend': 0.8,
+  'atmosphere-blend': 0.6,
+};
 
 /** True when the pipeline found a height for the building from any source (see pipeline/06_fuse_heights.py). */
 const hasMeasuredHeight: ExpressionSpecification = ['any', ['has', 'height'], ['has', 'num_floors']];
@@ -69,15 +85,44 @@ function fontUrl(file: string): string {
   return new URL(`fonts/${file}`, document.baseURI).href;
 }
 
-/** Map labels are English only, so the map needs Latin glyphs only (Latin Extended covers transliterations such as "Al Yamānīyah"). */
+/** A file is fetched when a label needs a letter of its range. Latin Extended covers transliterations such as "Al Yamānīyah". */
 function fontFaces(weight: 400 | 600) {
   return [
+    { url: fontUrl(`rubik-hebrew-${weight}-normal.woff2`), 'unicode-range': ['U+0590-05FF', 'U+FB1D-FB4F'] },
     { url: fontUrl(`rubik-latin-${weight}-normal.woff2`), 'unicode-range': ['U+0000-00FF', 'U+2000-206F'] },
     { url: fontUrl(`rubik-latin-ext-${weight}-normal.woff2`), 'unicode-range': ['U+0100-024F', 'U+1E00-1EFF'] },
   ];
 }
 
-export function buildStyle(): StyleSpecification {
+/**
+ * Place names, least prominent first. English ones come from the base tiles; Hebrew ones from the search index
+ * (places-he.ts), whose `kind` is 0 city, 1 town, 2 village, 3 smaller locality, 4 neighbourhood.
+ */
+function placeLabels(lang: Lang): LayerSpecification[] {
+  const hebrew = lang === 'he';
+  const layer = (id: string, minzoom: number, tiles: ExpressionSpecification, index: ExpressionSpecification, layout: object, ink: string, halo: number): LayerSpecification => ({
+    id, type: 'symbol', minzoom, filter: hebrew ? index : tiles,
+    ...(hebrew ? { source: HEBREW_PLACES_SOURCE } : { source: 'base12', 'source-layer': 'places' }),
+    layout: {
+      'text-field': ['get', hebrew ? 'name_he' : 'name'],
+      'text-max-width': 7,
+      'symbol-sort-key': hebrew ? ['get', 'rank'] : ['-', 100, ['to-number', ['get', 'prominence'], 0]],
+      ...layout,
+    },
+    paint: { 'text-color': ink, 'text-halo-color': 'rgba(255,252,245,0.9)', 'text-halo-width': halo },
+  });
+  const locality: ExpressionSpecification = ['==', ['get', 'subtype'], 'locality'];
+  return [
+    layer('label-hood', 13, ['in', ['get', 'subtype'], ['literal', ['neighborhood', 'macrohood']]], ['==', ['get', 'kind'], 4],
+      { 'text-font': FONT, 'text-size': 12, 'text-padding': 6 }, '#5b5248', 1.4),
+    layer('label-town', 9, ['all', locality, ['!=', ['get', 'class'], 'city']], ['in', ['get', 'kind'], ['literal', [1, 2, 3]]],
+      { 'text-font': FONT, 'text-size': ['interpolate', ['linear'], ['zoom'], 9, 11, 14, 15] }, '#3f3a34', 1.5),
+    layer('label-city', 0, ['all', locality, ['==', ['get', 'class'], 'city']], ['==', ['get', 'kind'], 0],
+      { 'text-font': FONT_BOLD, 'text-size': ['interpolate', ['linear'], ['zoom'], 6, 12, 10, 16, 14, 20] }, '#2a2622', 1.8),
+  ];
+}
+
+export function buildStyle(lang: Lang = 'en'): StyleSpecification {
   const dem = {
     type: 'raster-dem' as const,
     tiles: [TERRAIN_TILES],
@@ -106,20 +151,13 @@ export function buildStyle(): StyleSpecification {
       base9: { type: 'vector', tiles: [BASE_TILES], minzoom: 5, maxzoom: 9, bounds: WIDE_BOUNDS, attribution: overtureAttribution },
       base12: { type: 'vector', tiles: [BASE_TILES], minzoom: 5, maxzoom: 12, bounds: WIDE_BOUNDS },
       base14: { type: 'vector', tiles: [BASE_TILES], minzoom: 6, maxzoom: 14, bounds: DETAIL_BOUNDS },
+      ...(lang === 'he' ? { [HEBREW_PLACES_SOURCE]: { type: 'geojson' as const, data: { type: 'FeatureCollection' as const, features: [] } } } : {}),
       // buildings: added by buildings.ts once the map nears zoom 13, so the national view skips its header fetch.
       // Optional aerial photography; absent unless the build was given the service URL.
       ...(OFEK_ENABLED ? { [OFEK_SOURCE_ID]: ofekSource() } : {}),
     },
     terrain: { source: 'dem-terrain', exaggeration: DEFAULT_EXAGGERATION },
-    sky: {
-      'sky-color': '#8fc2ee',
-      'horizon-color': '#f1ede4',
-      'fog-color': '#efeae0',
-      'fog-ground-blend': 0.6,
-      'horizon-fog-blend': 0.7,
-      'sky-horizon-blend': 0.8,
-      'atmosphere-blend': 0.6,
-    },
+    sky: DEFAULT_SKY,
     light: DEFAULT_LIGHT,
     layers: [
       { id: 'background', type: 'background', paint: { 'background-color': '#e4dcc6' } },
@@ -240,47 +278,7 @@ export function buildStyle(): StyleSpecification {
           ],
         },
       },
-      {
-        id: 'label-hood',
-        type: 'symbol',
-        source: 'base12',
-        'source-layer': 'places',
-        minzoom: 13,
-        filter: ['in', ['get', 'subtype'], ['literal', ['neighborhood', 'macrohood']]],
-        layout: { 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 12, 'text-max-width': 7, 'text-padding': 6 },
-        paint: { 'text-color': '#5b5248', 'text-halo-color': 'rgba(255,252,245,0.9)', 'text-halo-width': 1.4 },
-      },
-      {
-        id: 'label-town',
-        type: 'symbol',
-        source: 'base12',
-        'source-layer': 'places',
-        minzoom: 9,
-        filter: ['all', ['==', ['get', 'subtype'], 'locality'], ['!=', ['get', 'class'], 'city']],
-        layout: {
-          'text-field': ['get', 'name'],
-          'text-font': FONT,
-          'text-size': ['interpolate', ['linear'], ['zoom'], 9, 11, 14, 15],
-          'text-max-width': 7,
-          'symbol-sort-key': ['-', 100, ['to-number', ['get', 'prominence'], 0]],
-        },
-        paint: { 'text-color': '#3f3a34', 'text-halo-color': 'rgba(255,252,245,0.9)', 'text-halo-width': 1.5 },
-      },
-      {
-        id: 'label-city',
-        type: 'symbol',
-        source: 'base12',
-        'source-layer': 'places',
-        filter: ['all', ['==', ['get', 'subtype'], 'locality'], ['==', ['get', 'class'], 'city']],
-        layout: {
-          'text-field': ['get', 'name'],
-          'text-font': FONT_BOLD,
-          'text-size': ['interpolate', ['linear'], ['zoom'], 6, 12, 10, 16, 14, 20],
-          'text-max-width': 7,
-          'symbol-sort-key': ['-', 100, ['to-number', ['get', 'prominence'], 0]],
-        },
-        paint: { 'text-color': '#2a2622', 'text-halo-color': 'rgba(255,252,245,0.92)', 'text-halo-width': 1.8 },
-      },
+      ...placeLabels(lang),
     ],
   };
 }
