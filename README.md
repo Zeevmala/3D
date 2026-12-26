@@ -26,8 +26,8 @@ npm run bench      # measures frame rate, load and memory on this computer, then
 Pushing to `main` deploys to GitHub Pages via `.github/workflows/pages.yml`, which builds the app and
 adds the `data` branch under `data/` (enable once under Settings → Pages → Source: GitHub Actions).
 
-The URL hash is `#zoom/lat/lng/bearing/pitch`, so any view is a shareable link. Map labels are
-English only; `?lang=he` switches the interface (not the map) to Hebrew.
+The URL hash is `#zoom/lat/lng/bearing/pitch`, so any view is a shareable link. `?lang=he`
+switches the interface and the place labels to Hebrew.
 
 ## Tools
 
@@ -52,7 +52,8 @@ are kept in the query, and the address bar is rewritten as they change:
 ?layers=buildings,labels,bike   the layers that are on (left out while they are the defaults)
 &sun=2026-06-21T14:30           the sun slider's date and time, Israel wall time
 &embed=1                        hide the panels, for an iframe; the map then zooms on Ctrl + scroll or two fingers
-&lang=he                        Hebrew interface
+&lang=he                        Hebrew interface and place labels
+&quality=high                   auto, high, low or off; read from a link, never written by the app
 #14.6/32.0745/34.7895/-25/62    zoom/lat/lng/bearing/pitch
 ```
 
@@ -126,10 +127,11 @@ Pages workflow. On a pull request that touches the pipeline the workflow does a 
 Output goes to `public/data/`; commit it to the `data` branch to publish. The Overture release is
 pinned in `pipeline/config.py`.
 
-The search index is the one build product kept in `main`: `python pipeline/08_search_index.py` (a few
+Two build products are kept in `main`: the street names (`scripts/build-streets.py`, see "The street sign has
+its own names") and the search index. For the index, `python pipeline/08_search_index.py` (a few
 seconds; needs the pipeline's Python requirements and network access to Overture) rewrites `public/search-index.json`,
 one place per line so a rebuild reads as a diff. It is 230 KB, changes only when the Overture pin does,
-and this way it deploys together with the code that reads it. Re-run it when the pin is bumped. Overture removes releases from S3 after about two months, so a
+and this way it deploys together with the code that reads it. Re-run both when the pin is bumped. Overture removes releases from S3 after about two months, so a
 rebuild later means bumping the pin, which is a deliberate act rather than a silent runtime change.
 
 ### Things that are not obvious
@@ -232,8 +234,8 @@ reason the wide surround exists.
   the eight medians only to -1.7 to +2.1 m, so it would reduce the step, not remove it. Swapping the
   fill to Copernicus GLO-30 is not a fix either: it differs from SRTM by -3.2 to +1.2 m on the same
   tiles. Figures computed 22 December 2026 with the NGA EGM96 and EGM2008 grids from PROJ-data.
-- **Labels exist only where the source has an English name**: about 1,300 localities and 1,150
-  neighbourhoods in Israel. Places mapped only in Hebrew or Arabic are unlabelled.
+- **In the English interface, labels exist only where the source has an English name**: about 1,300
+  localities and 1,150 neighbourhoods in Israel. There, places mapped only in Hebrew or Arabic are unlabelled.
 - **Building footprints are a mix** of OpenStreetMap (hand-drawn) and Microsoft ML Buildings
   (model-derived, blockier, sometimes merged).
 - **No boundaries are drawn.** The extent is a plain bounding box.
@@ -305,6 +307,7 @@ in that folder, and put `VITE_OFEK_TILE_URL=http://localhost:8787` in `.env.loca
 - Aerial imagery (optional): Ofek WMTS mosaic `arzi2025_2026`. Off unless the build gets the proxy address; see "Optional aerial imagery (Ofek)" above. Its capabilities list no fees or access constraints but give no licence or attribution terms, so public use still needs Ofek's confirmation.
 - Bike tracks and stream lines: OpenStreetMap, through the same Overture release.
 - Search index (`public/search-index.json`): place names from the divisions theme of the same Overture release (© OpenStreetMap contributors, ODbL, among its sources). The file names its source in its `attribution` field.
+- Street names (`public/streets-tlv.json`): the transportation theme of the same Overture release (© OpenStreetMap contributors, ODbL). The file names its source in its `attribution` field.
 - Optional layers, present only if their pipeline step was run: marked trails from OpenStreetMap through the Overpass API (ODbL); forest reserves and drainage sub-basins from the Ministry of Agriculture's open GIS, which the ministry lists on data.gov.il under that site's open licence (credit required; the listing was read from a third party's notes and should be confirmed before publishing).
 - Font: Rubik, SIL Open Font License (`public/fonts/OFL.txt`).
 - Code: MIT.
