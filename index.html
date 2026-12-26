@@ -56,6 +56,11 @@
       }
     </script>
 
+    <div id="search" role="search">
+      <input id="search-input" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" data-i18n-placeholder="search" />
+      <ul id="search-results" role="listbox" hidden></ul>
+    </div>
+
     <button id="panel-toggle" type="button" data-i18n-label="panelToggle" aria-expanded="true" aria-controls="panel"></button>
 
     <aside id="panel">
@@ -66,11 +71,6 @@
       </header>
 
       <div id="panel-body">
-      <div id="search" role="search">
-        <input id="search-input" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" data-i18n-placeholder="search" />
-        <ul id="search-results" role="listbox" hidden></ul>
-      </div>
-
       <details data-sec="p" open>
         <summary><h2 data-i18n="flyTo"></h2></summary>
         <div id="presets" class="chips"></div>
