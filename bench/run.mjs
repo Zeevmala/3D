@@ -9,6 +9,7 @@
 //   npm run bench -- --no-phone     stop after this computer
 //   npm run bench -- --software     no graphics card: draws on the processor; frame rates mean nothing as targets
 //   npm run bench -- --dpr 2        draw at two pixels per CSS pixel (default 1, so laptops compare)
+//   npm run bench -- --quality auto measure what visitors get, which draws less when it is slow (default high: a fixed picture)
 //   npm run bench -- --url <address>  measure any site from the outside, the reference scene included
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -22,7 +23,7 @@ import { paths, requireBuild, startServer } from './server.mjs';
 const { values: options } = parseArgs({
   options: {
     'no-phone': { type: 'boolean', default: false }, software: { type: 'boolean', default: false },
-    dpr: { type: 'string', default: '1' }, url: { type: 'string' }, runs: { type: 'string' },
+    dpr: { type: 'string', default: '1' }, url: { type: 'string' }, quality: { type: 'string', default: 'high' }, runs: { type: 'string' },
   },
 });
 const NETWORK = { latencyMs: 40, mbps: 50 };
@@ -48,7 +49,7 @@ const downloads = (log, from, to) => {
 };
 
 const context = (browser) => browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: Number(options.dpr) });
-const address = (server, hash, extra = '') => `http://127.0.0.1:${server.port}/?bench=laptop${extra}${hash}`;
+const address = (server, hash, extra = '') => `http://127.0.0.1:${server.port}/?bench=laptop&quality=${options.quality}${extra}${hash}`;
 
 /** Load a view in fresh profiles, so nothing is cached, and keep the middle run. */
 async function startupOf(browser, hash) {
@@ -178,7 +179,7 @@ async function measureUrl(browser, url) {
 }
 
 const browser = await launch({ software: options.software });
-const meta = { when: new Date().toISOString(), commit: commit(), viewport: VIEWPORT, dpr: Number(options.dpr), software: options.software };
+const meta = { when: new Date().toISOString(), commit: commit(), viewport: VIEWPORT, dpr: Number(options.dpr), quality: options.quality, software: options.software };
 if (options.url) {
   save('url', { ...meta, network: 'as it is', ...(await measureUrl(browser, options.url)) });
   await browser.close();
@@ -195,7 +196,7 @@ if (options.url) {
   if (!options['no-phone']) {
     const own = Object.values(networkInterfaces()).flat().filter((i) => i.family === 'IPv4' && !i.internal).map((i) => i.address);
     console.log('\nPhone: join the same Wi-Fi and open one of these (Windows may ask to let Node through the firewall: allow it on private networks):');
-    for (const ip of own) console.log(`  http://${ip}:${server.port}/?bench=phone${CITY_HASH}`);
+    for (const ip of own) console.log(`  http://${ip}:${server.port}/?bench=phone&quality=${options.quality}${CITY_HASH}`);
     console.log('Waiting for the phone. Ctrl+C to stop without it.');
     const { startedAt, liveAt, ...numbers } = await phone;
     const loading = server.log.filter((r) => r.at >= startedAt - 60000);

@@ -1,10 +1,12 @@
 import type { Map as MlMap, MapGeoJSONFeature, MapMouseEvent, PointLike } from 'maplibre-gl';
 import type { PMTiles } from 'pmtiles';
 import { addBuildingsWhenNeeded, addCloseupWhenNeeded } from './buildings';
-import { COUNTRY_BOUNDS, DEFAULT_EXAGGERATION, PRESETS } from './config';
+import { COUNTRY_BOUNDS, DEFAULT_EXAGGERATION, PRESETS, STREET_BOUNDS } from './config';
 import { applyLang, getLang, setLang, t } from './i18n';
+import type { Quality } from './quality';
 import { LAYERS_UNDER_IMAGERY, OFEK_ENABLED, OFEK_LAYER_ID } from './ofek';
-import { BUILDING_LAYERS, BUILDINGS_3D_MINZOOM, HEIGHT_RAMP, LABEL_LAYERS, QUERYABLE_BUILDING_LAYERS, UNKNOWN_HEIGHT_COLOR } from './style';
+import { BUILDING_LAYERS, BUILDINGS_3D_MINZOOM, CLOSEUP_MINZOOM, HEIGHT_RAMP, LABEL_LAYERS, QUERYABLE_BUILDING_LAYERS, UNKNOWN_HEIGHT_COLOR } from './style';
+import { onSettings, pixelRatio, setSettings, settings } from './settings';
 import type { TileLoader } from './tiles';
 import type { ToolContext, ToolModules } from './tools/context';
 
@@ -55,6 +57,19 @@ async function renderOverlays(map: MlMap, base: PMTiles): Promise<void> {
     box.append(label);
   }
   $('overlays-section').hidden = false;
+}
+
+/** The street sign and its names are fetched the first time the camera comes close to a place that has them. */
+function addStreetSignWhenNeeded(map: MlMap): void {
+  const check = (): void => {
+    const { lng, lat } = map.getCenter();
+    const [west, south, east, north] = STREET_BOUNDS;
+    if (map.getZoom() < CLOSEUP_MINZOOM || lng < west || lng > east || lat < south || lat > north) return;
+    map.off('moveend', check);
+    import('./street-sign').then((sign) => sign.startStreetSign(map)).catch((e) => console.error('street sign:', e));
+  };
+  map.on('moveend', check);
+  check();
 }
 
 function renderPresets(map: MlMap): void {
@@ -177,6 +192,25 @@ export function initUi(map: MlMap, base: PMTiles, loader: TileLoader): void {
   });
 
   const buildingsBox = $<HTMLInputElement>('toggle-buildings');
+  const facadesBox = $<HTMLInputElement>('toggle-facades');
+  facadesBox.checked = settings.facades;
+  facadesBox.addEventListener('change', () => setSettings({ facades: facadesBox.checked }));
+  const quality = $<HTMLSelectElement>('quality');
+  quality.value = settings.quality;
+  quality.addEventListener('change', () => {
+    // A quality in the address would win again on the next visit.
+    const url = new URL(location.href);
+    url.searchParams.delete('quality');
+    history.replaceState(null, '', url);
+    setSettings({ quality: quality.value as Quality });
+    $('quality-hint').hidden = false;
+  });
+  const applyRatio = (): void => {
+    if (map.getPixelRatio() !== pixelRatio()) map.setPixelRatio(pixelRatio());
+  };
+  onSettings(applyRatio);
+  // Browser zoom and a move to another screen change the pixels there are.
+  addEventListener('resize', applyRatio);
   const imageryBox = $<HTMLInputElement>('toggle-imagery');
   const applyBuildingVisibility = (): void => {
     setVisibility(map, BUILDING_LAYERS, buildingsBox.checked);
@@ -186,6 +220,8 @@ export function initUi(map: MlMap, base: PMTiles, loader: TileLoader): void {
   buildingsBox.addEventListener('change', applyBuildingVisibility);
   addBuildingsWhenNeeded(map, applyBuildingVisibility);
   addCloseupWhenNeeded(map, loader);
+  addStreetSignWhenNeeded(map);
+  if (getLang() === 'he') import('./places-he').then((places) => places.fillHebrewPlaces(map)).catch(failed);
 
   if (OFEK_ENABLED) {
     $('imagery-row').hidden = false;

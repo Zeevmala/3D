@@ -3,11 +3,12 @@
  *
  * Walls are not stored as triangles. Every wall is the same rectangle, placed differently, so what is stored is one
  * short record a wall (two ends, bottom, top, style), and the card stretches one shared rectangle to each record.
- * That is instancing: 20 bytes a wall against about 100 for its own corners and indices.
+ * That is instancing: 24 bytes a wall against about 100 for its own corners and indices.
  * Roofs have no common shape, so they are real triangles.
  */
 import earcut from 'earcut';
 import { type HeightRules, type Properties, readBuilding } from './attributes';
+import { facadeOf } from './facades';
 
 export interface Point2 { x: number; y: number }
 /** A tile feature: its polygons, each an outer ring and holes, closed (first point repeated), in tile units, y down. */
@@ -26,6 +27,11 @@ export interface CellMesh {
   wallCentre: Int16Array;
   /** See STYLE_BYTES. */
   wallStyle: Uint8Array;
+  /**
+   * Where the wall lies on its face, and how long the face is, decimetres. A face is a run of walls that turn only
+   * a little from one to the next, so windows are spaced along a curved front as a whole and not on each short piece.
+   */
+  wallFace: Uint16Array;
   roofPos: Int16Array;
   roofSpan: Uint16Array;
   roofCentre: Int16Array;
@@ -39,8 +45,8 @@ export interface CellMesh {
 
 /**
  * The four style bytes of a building:
- *   0  use (attributes.ts), plus 128 when the height is known
- *   1  decade built, 0 when unknown (year 1900 is 1, 1910 is 2, ...)
+ *   0  plaster colour (facades.ts), plus 128 when the height is known
+ *   1  facade layer (facades.ts)
  *   2  a number drawn from the building's position: the same building looks the same in every tile and session
  *   3  floors, at most 255
  */
@@ -83,11 +89,47 @@ function hash(x: number, y: number): number {
   return (h ^ (h >>> 13)) >>> 0;
 }
 
+/** Two walls belong to one face when they turn less than this. */
+const FACE_TURN = Math.cos((30 * Math.PI) / 180);
+
+/** For each side of a closed ring, in the order it is walked: how far along its face it starts, and the face's length. */
+export function facesOf(ring: Point2[]): [start: number, length: number][] {
+  const n = ring.length;
+  const side = ring.map((p, i) => {
+    const q = ring[(i + 1) % n];
+    const length = Math.hypot(q.x - p.x, q.y - p.y);
+    return { length, x: length ? (q.x - p.x) / length : 0, y: length ? (q.y - p.y) / length : 0 };
+  });
+  const turnsAt = (i: number): boolean => {
+    const [a, b] = [side[(i + n - 1) % n], side[i]];
+    return a.length > 0 && b.length > 0 && a.x * b.x + a.y * b.y < FACE_TURN;
+  };
+  // Start at a corner. A ring without one (a round tower) is a single face all the way round.
+  let first = 0;
+  while (first < n && !turnsAt(first)) first++;
+  first %= n;
+  const out: [number, number][] = new Array(n);
+  for (let k = 0; k < n;) {
+    let end = k + 1;
+    while (end < n && !turnsAt((first + end) % n)) end++;
+    let total = 0;
+    const starts: number[] = [];
+    for (let m = k; m < end; m++) {
+      starts.push(total);
+      total += side[(first + m) % n].length;
+    }
+    for (let m = k; m < end; m++) out[(first + m) % n] = [starts[m - k], total];
+    k = end;
+  }
+  return out;
+}
+
 class CellBuilder {
   ends: number[] = [];
   wSpan: number[] = [];
   wCentre: number[] = [];
   wStyle: number[] = [];
+  wFace: number[] = [];
   pos: number[] = [];
   rSpan: number[] = [];
   rCentre: number[] = [];
@@ -99,7 +141,7 @@ class CellBuilder {
 
   finish(): CellMesh {
     return {
-      wallEnds: Int16Array.from(this.ends), wallSpan: Uint16Array.from(this.wSpan), wallCentre: Int16Array.from(this.wCentre), wallStyle: Uint8Array.from(this.wStyle),
+      wallEnds: Int16Array.from(this.ends), wallSpan: Uint16Array.from(this.wSpan), wallCentre: Int16Array.from(this.wCentre), wallStyle: Uint8Array.from(this.wStyle), wallFace: Uint16Array.from(this.wFace),
       roofPos: Int16Array.from(this.pos), roofSpan: Uint16Array.from(this.rSpan), roofCentre: Int16Array.from(this.rCentre), roofStyle: Uint8Array.from(this.rStyle), roofIndex: Uint32Array.from(this.index),
       bounds: this.bounds, maxTop: this.maxTop, buildings: this.buildings,
     };
@@ -109,6 +151,8 @@ class CellBuilder {
 export interface MeshOptions extends HeightRules {
   /** The tile's address: positions in the world decide the per-building number, positions in the tile would not repeat. */
   tile: { z: number; x: number; y: number };
+  /** Ground metres in one tile unit. */
+  unitMetres: number;
   /** Cells along one side of the tile. A cell is what is drawn or skipped as a whole. */
   cells: number;
 }
@@ -144,8 +188,8 @@ export function buildTile(footprints: Footprint[], options: MeshOptions): CellMe
 
       const span = [Math.min(65535, Math.round(b.base * 10)), Math.min(65535, Math.round(b.top * 10))];
       const seed = hash(Math.round(((tile.x * EXTENT + cx) * toZ14) / 4), Math.round(((tile.y * EXTENT + cy) * toZ14) / 4)) & 255;
-      const decade = b.yearBuilt >= 1900 ? Math.min(255, Math.floor((b.yearBuilt - 1900) / 10) + 1) : 0;
-      const style = [b.use | (b.heightKnown ? 128 : 0), decade, seed, Math.min(255, b.floors)];
+      const facade = facadeOf(b, seed);
+      const style = [facade.plaster | (b.heightKnown ? 128 : 0), facade.layer, seed, Math.min(255, b.floors)];
       out.buildings++;
       out.maxTop = Math.max(out.maxTop, span[1]);
 
@@ -162,6 +206,7 @@ export function buildTile(footprints: Footprint[], options: MeshOptions): CellMe
           area += ring[i].x * q.y - q.x * ring[i].y;
         }
         const forward = area > 0 === (r === 0);
+        const faces = facesOf(ring);
         for (let i = 0; i < ring.length; i++) {
           const p = ring[i];
           const q = ring[(i + 1) % ring.length];
@@ -178,6 +223,10 @@ export function buildTile(footprints: Footprint[], options: MeshOptions): CellMe
           out.wSpan.push(span[0], span[1]);
           out.wCentre.push(cx, cy);
           out.wStyle.push(...style);
+          const [start, length] = faces[i];
+          // Along the direction the wall is walked, which for a turned ring is against the ring's own.
+          const from = forward ? start : length - start - Math.hypot(q.x - p.x, q.y - p.y);
+          out.wFace.push(...[from, length].map((v) => Math.min(65535, Math.round(v * options.unitMetres * 10))));
         }
       });
       for (const i of earcut(flat, holes)) out.index.push(first + i);

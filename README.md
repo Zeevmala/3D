@@ -19,6 +19,7 @@ npm run build      # typecheck + static build in dist/
 npm test           # unit tests (Node 22.18+)
 npm run budget     # after a build: fails if startup code grows past budget.json
 npm run render-check  # after a build: draws three views in a browser, fails if one is blank or over bench/budget.json
+npm run poster     # after a build: takes the picture shown while the map loads; run it when the opening view changes
 npm run bench      # measures frame rate, load and memory on this computer, then on a phone (docs/scorecard.md)
 ```
 
@@ -73,7 +74,7 @@ else.
 | Close-up buildings | three.js in a MapLibre custom layer, from zoom 15 | MapLibre's own extrusions are one flat colour each and cannot cast shadows (checked in 6.22). Loaded on first use. |
 | Terrain | Own Terrarium tiles from the Survey of Israel 5 m contour layer (10 m DEM by omap.org.il) | Current and far more detailed than 30 m SRTM, which is used only outside the survey area. |
 | Buildings, water, land cover, roads, places | Own PMTiles cut from a pinned Overture Maps release | No dependency on someone else's tile hosting; only the attributes the map uses. |
-| Labels | English names only; Rubik via the style's `font-faces` | No glyph server. A feature without an English name is not labelled. |
+| Labels | English from the base tiles; in the Hebrew interface, Hebrew from `public/search-index.json`. Rubik via the style's `font-faces` | No glyph server. The tiles carry English names only. A place with no Hebrew name keeps its English one. |
 | Build/hosting | Vite + TypeScript, GitHub Pages; data on an orphan `data` branch | Keeps ~350 MB of binaries out of `main`'s history. |
 
 ```
@@ -188,6 +189,26 @@ see-through sheet over MapLibre's ground then look up whether something stands n
 the one place the sun is kept: the slider writes it (`src/tools/sun.ts`) and the close-up layer reads it. With no sun
 time set, the light is a mapmaker's one from the north-west for the plain layers, and a fixed September afternoon
 for the close-up buildings, because a shadow thrown south at noon would look wrong to anyone who lives there.
+
+**Facades are drawn, not photographed.** `src/closeup/facade-art.ts` paints eleven patterns with rectangles when the
+close-up layer starts, so nothing is downloaded and there is no licence to track (they are original and CC0).
+`src/closeup/facades.ts` picks one per building from its use, floors and, once published, `year_built`. They illustrate
+a type of building and are no record of the real one. A building of unknown height always gets the plain pattern in
+grey. "Drawn facades up close" in the panel turns them off and brings the legend's height colours back.
+
+**Quality.** `src/quality.ts` holds the steps: pixels per CSS pixel, shadow size, and how far buildings are drawn. Auto
+starts high and steps down when the middle frame of a run on the move takes over 36 ms, never up again in that visit
+(`src/closeup/governor.ts`). Off keeps the plain blocks and downloads no close-up code. `?quality=high` in the address
+overrides the panel. Edge smoothing (four samples a pixel) can only be asked for when the canvas is made, so a change
+of quality reaches it at the next load.
+
+**The street sign has its own names.** The road tiles carry none, so `scripts/build-streets.py` cuts
+`public/streets-tlv.json` from Overture's road segments (OpenStreetMap names) for Tel Aviv-Yafo and its neighbours. It is
+fetched on arrival at zoom 15. Names in the road tiles would let the sign cover the country.
+
+**A picture comes first.** `index.html` shows `public/poster-home.webp`, taken from the opening camera, until the map can
+take its place. The opening camera depends on the window, so the page works it out ahead of the map and lays the picture
+over it with one projective transform; the render check fails if the two differ. A link to another view has no picture.
 
 **The pan limit is also a zoom limit.** MapLibre keeps the viewport inside `maxBounds`, so a tight
 box around a tall, narrow country stops a wide screen from zooming out far enough. That is the

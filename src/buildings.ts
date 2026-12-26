@@ -1,5 +1,6 @@
 import type { Map as MlMap } from 'maplibre-gl';
 import { buildingLayers, buildingsSource, CLOSEUP_MINZOOM, FIRST_LABEL_LAYER } from './style';
+import { onSettings, settings } from './settings';
 import type { TileLoader } from './tiles';
 
 export const BUILDINGS_SOURCE_ID = 'buildings';
@@ -27,11 +28,14 @@ export function addBuildingsWhenNeeded(map: MlMap, onAdded: () => void): void {
 
 /** Fetch and start the close-up tier (closeup/) the first time the camera comes near enough. It is a separate download. */
 export function addCloseupWhenNeeded(map: MlMap, loader: TileLoader): void {
+  let started = false;
   const check = (): void => {
-    if (map.getZoom() < CLOSEUP_MINZOOM || !map.getSource(BUILDINGS_SOURCE_ID)) return;
+    if (started || settings.quality === 'off' || map.getZoom() < CLOSEUP_MINZOOM || !map.getSource(BUILDINGS_SOURCE_ID)) return;
+    started = true;
     map.off('zoom', check);
     import('./closeup').then(({ startCloseup }) => startCloseup(map, loader)).catch((e) => console.error('close-up:', e));
   };
   map.on('zoom', check);
+  onSettings(check);
   check();
 }
