@@ -57,6 +57,8 @@ export class LightScaleControl implements IControl {
     this.maxWidthPx = maxWidthPx;
     // Reuse MapLibre's own classes so the bar looks like the control it replaces.
     this.container.className = 'maplibregl-ctrl maplibregl-ctrl-scale';
+    // "30 km" is written left to right in Hebrew too.
+    this.container.dir = 'ltr';
     this.container.title = 'Scale at the map centre';
   }
 

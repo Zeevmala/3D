@@ -5,7 +5,7 @@ import { addProtocol, AttributionControl, Map as MlMap, NavigationControl, setWo
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { PMTiles, Protocol } from 'pmtiles';
 import { BASE_ARCHIVE, COUNTRY_BOUNDS, DATA_BASE, MAX_BOUNDS } from './config';
-import { applyLang, getLang } from './i18n';
+import { applyLang, getLang, mapLocale } from './i18n';
 import { initPanel, viewPadding } from './panel';
 import { smoothEdges } from './quality';
 import { LightScaleControl } from './scale';
@@ -49,6 +49,7 @@ function main(): void {
     hash: true,
     attributionControl: false,
     cooperativeGestures: embed,
+    locale: mapLocale(),
     pixelRatio: pixelRatio(),
     canvasContextAttributes: { antialias: smoothEdges(settings.quality, devicePixelRatio) },
   });

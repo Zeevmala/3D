@@ -216,6 +216,11 @@ over it with one projective transform; the render check fails if the two differ.
 box around a tall, narrow country stops a wide screen from zooming out far enough. That is the
 reason the wide surround exists.
 
+**The pointer is an open cross.** `src/pointer.css` draws it: open at rest, a red centre while a tool takes clicks,
+a ring over a building. A map held by hand shows the closed hand. `ui.ts` writes only the state, on
+`#map[data-pointer]`. Touch screens and high-contrast settings keep the system's own. It loads after the first frame
+with the 2D / 3D button (`src/pointer.ts`), so the browser's pointer shows until then.
+
 **The panel is on the right in both languages, and it folds.** `#panel` is pinned with physical `right`, so
 the text direction turns its contents and not its side; the zoom buttons stand top left. Its button
 (`#panel-toggle`) collapses it to that button alone, and every section is a `<details>` under its heading.

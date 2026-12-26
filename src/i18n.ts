@@ -2,7 +2,7 @@ export type Lang = 'he' | 'en';
 
 const STRINGS = {
   title: { he: 'ישראל בתלת־ממד', en: 'Israel in 3D' },
-  subtitle: { he: 'הדגמה: תבליט ומבנים', en: 'POC: terrain and buildings' },
+  subtitle: { he: 'תבליט ומבנים', en: 'Terrain and buildings' },
   flyTo: { he: 'טיסה אל', en: 'Fly to' },
   display: { he: 'תצוגה', en: 'Display' },
   country: { he: 'כל הארץ', en: 'Whole country' },
@@ -56,6 +56,16 @@ export function setLang(lang: Lang): void {
   history.replaceState(null, '', `?${params.toString()}${location.hash}`);
   applyLang();
 }
+
+/** MapLibre's own button titles, which are English unless told. */
+export const mapLocale = (): Record<string, string> => current === 'en' ? {} : {
+  'NavigationControl.ZoomIn': 'התקרבות',
+  'NavigationControl.ZoomOut': 'התרחקות',
+  'NavigationControl.ResetBearing': 'גרירה לסיבוב, לחיצה לצפון',
+  'AttributionControl.ToggleAttribution': 'מקורות',
+  'Popup.Close': 'סגירה',
+  'Map.Title': 'מפה',
+};
 
 /** Writes the current language into the document: direction, and every `data-i18n` element. */
 export function applyLang(): void {
