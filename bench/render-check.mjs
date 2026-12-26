@@ -50,12 +50,12 @@ async function check(name, view) {
   }
   if (view.city) {
     // The picture must change when the buildings are switched off, or no building was in it.
-    values.buildingShare = await page.evaluate(async () => {
+    Object.assign(values, await page.evaluate(async () => {
       await window.__bench.keep();
       document.getElementById('toggle-buildings').click();
       await window.__bench.settle(20000);
       return window.__bench.changedSinceKept();
-    });
+    }));
   }
   const { glError } = await page.evaluate(() => window.__bench.resolution());
   await page.close();
