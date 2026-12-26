@@ -114,7 +114,6 @@ export function initUi(map: MlMap, base: PMTiles, loader: TileLoader): void {
 
   // How the pointer looks is in pointer.css; without it the browser's own shows.
   const pointer = (state: '' | 'draw' | 'over'): void => { map.getContainer().dataset.pointer = state; };
-  import('./pointer').then((p) => p.startPointer(map)).catch((e) => console.error('pointer:', e));
   const loaded = new Set<keyof ToolModules>();
   const failed = (e: unknown): void => console.error('tool:', e);
   let clickTaker: ((e: MapMouseEvent) => void) | null = null;
@@ -138,6 +137,8 @@ export function initUi(map: MlMap, base: PMTiles, loader: TileLoader): void {
     },
     showMap: hidePanelOnPhone,
   };
+
+  import('./interface').then((i) => i.startInterface(ctx)).catch(failed);
 
   // An address that carries layers or a sun time (a shared link) is applied once the layer toggles exist.
   const shared = /[?&](layers|sun)=/.test(location.search);

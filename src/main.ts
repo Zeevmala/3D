@@ -49,6 +49,8 @@ function main(): void {
     hash: true,
     attributionControl: false,
     cooperativeGestures: embed,
+    // A right drag turns the map the same way wherever on the screen it starts.
+    aroundCenter: false,
     locale: mapLocale(),
     pixelRatio: pixelRatio(),
     canvasContextAttributes: { antialias: smoothEdges(settings.quality, devicePixelRatio) },

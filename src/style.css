@@ -21,7 +21,7 @@
   --key: 36px;
   --below: 58px;
 }
-@media (min-width: 641px) { [data-panel='open']:not(.embed) { --ps: 314px; } }
+@media (min-width: 641px) { [data-panel='open']:not(.embed, .bare) { --ps: 314px; } }
 /* A narrow window wraps the open credits onto three or four lines. */
 @media (max-width: 720px) { :root { --below: 96px; } }
 /* On a phone the panel lies over the map, so it also stops above the street sign. */
@@ -172,6 +172,8 @@ input[type='range'] { width: 100%; height: 24px; accent-color: var(--accent); ma
 #full-map[hidden], .embed #panel, .embed #panel-toggle, .embed #search, .embed #readout { display: none; }
 
 #map .maplibregl-ctrl-group button { width: var(--key); height: var(--key); }
+/* The map alone. The credits stay: the data's licences ask for them. */
+.bare :is(#panel, #panel-toggle, #search, #readout, #street-sign, #tool-card, .maplibregl-ctrl-top-left, .maplibregl-ctrl-bottom-left) { display: none; }
 /* Fingers need more than a mouse does. */
 @media (pointer: coarse) {
   summary { line-height: 44px; }
