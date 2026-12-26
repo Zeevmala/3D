@@ -32,9 +32,27 @@ function buildingSection(feature: MapGeoJSONFeature): Node[] {
   return [el('h3', { textContent: facts.name || tt('building'), dir: 'auto' }), definition(pairs)];
 }
 
+/** The popup's width, CSS pixels. Centred on a click, half of it stands to each side. */
+const POPUP_WIDTH_PX = 280;
+
+/**
+ * The panel floats over the right side of the map, above everything the map draws. A popup centred on a click
+ * close to the panel would stand partly under it, so there the popup opens to the left of the click instead:
+ * its corner on the click, the map unmoved. Elsewhere MapLibre chooses the side, as before.
+ */
+export function anchorBesidePanel(point: { x: number; y: number }): 'bottom-right' | 'top-right' | undefined {
+  // The map fills the window, so the click and the panel's box are in the same pixels. A collapsed panel has no box.
+  const panel = document.querySelector('#panel')?.getBoundingClientRect();
+  if (!panel?.width || point.x + POPUP_WIDTH_PX / 2 <= panel.left) return undefined;
+  // Above the click where there is room for the card, below it near the top of the window.
+  return point.y > 300 ? 'bottom-right' : 'top-right';
+}
+
 /** Show what is at a click. Called by the page for every map click that no tool has taken. */
 export function showInfo(ctx: ToolContext, e: MapMouseEvent): void {
   const { map } = ctx;
+  // On a phone the open panel covers the map; the answer is shown on the map, so the panel folds first.
+  ctx.showMap();
   const visible = (id: string): boolean => !!map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== 'none';
 
   // Buildings: the exact pixel. A box would also catch the tower next door, which stands in front in a tilted view.
@@ -71,5 +89,6 @@ export function showInfo(ctx: ToolContext, e: MapMouseEvent): void {
   }
 
   popup?.remove();
-  popup = new Popup({ maxWidth: '280px' }).setLngLat(e.lngLat).setDOMContent(content).addTo(map);
+  const anchor = anchorBesidePanel(e.point);
+  popup = new Popup({ maxWidth: `${POPUP_WIDTH_PX}px`, ...(anchor && { anchor }) }).setLngLat(e.lngLat).setDOMContent(content).addTo(map);
 }
