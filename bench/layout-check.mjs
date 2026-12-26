@@ -40,6 +40,7 @@ const measure = (page) => page.evaluate(() => {
     zoom: box('.maplibregl-ctrl-top-left .maplibregl-ctrl, .maplibregl-ctrl-top-right .maplibregl-ctrl'),
     scale: box('.maplibregl-ctrl-scale'), credits: box('.maplibregl-ctrl-attrib'),
     readout: box('#readout'), sign: box('#street-sign'), card: box('#tool-card'), popup: box('.maplibregl-popup'),
+    title: box('#panel h1'), subtitle: box('#panel .subtitle'),
   };
 });
 
@@ -87,6 +88,8 @@ async function check(lang) {
       if (open.window.r - open.panel.r !== 12) problems.push(`${at}: the panel is not docked 12 px from the right edge (${JSON.stringify(open.panel)})`);
       if (open.panel.l < 0 || open.panel.b > open.window.b) problems.push(`${at}: the panel runs off the window (${JSON.stringify(open.panel)})`);
       if (open.credits) gaps[`${at} panel to credits`] = open.credits.t - open.panel.b;
+      // The title and the line under it each keep to one line beside the language button and the panel's own button.
+      for (const line of ['title', 'subtitle']) if (!open[line] || open[line].b - open[line].t > 26) problems.push(`${at}: the panel's ${line} wraps (${JSON.stringify(open[line])})`);
     }
     for (const other of ['zoom', 'scale', 'credits', 'readout', 'sign']) apart(open, 'panel', other);
     apart(open, 'button', 'zoom');
