@@ -25,8 +25,8 @@ its reason is written.
   (README, opening)
 - Nothing reads back from the GPU or queries features on every frame or every camera move. (README, same
   section: the scale bar and the hover query)
-- The address stays the view: the app reads only what it writes into the query and the hash.
-  (`src/tools/viewstate.ts`)
+- The address stays the view: the app reads only what it writes into the query and the hash, and the
+  `quality` override that the README lists. (`src/tools/viewstate.ts`, `src/settings.ts`)
 
 ## Data
 
@@ -56,6 +56,6 @@ Read this section before touching `pipeline/`, a data source, or anything about 
   a predicted height is never stored or drawn as a measured one. `min_height` is the extrusion base relative
   to the ground, and an absolute bottom elevation goes under another name. (README, Roadmap items 1 and 2)
 - **The Overture pin.** `OVERTURE_RELEASE` changes only as a deliberate edit, and
-  `public/search-index.json` is rebuilt in the same pull request. (README, "Rebuilding the data")
+  `public/search-index.json` and `public/streets-tlv.json` are rebuilt in the same pull request. (README, "Rebuilding the data")
 - **Publishing.** No map data binary is committed to `main`. `data` moves only by fast-forward from a staged
   branch, and a pull request publishes nothing. (README, "Rebuilding the data")

@@ -12,11 +12,12 @@ held when this file was started, each with where it is stated.
 - 2026-12-24: The site is static: no backend, no API key in the browser, and no third-party tile service at
   runtime. The optional Ofek imagery goes through the repository's own proxy Worker. (README, opening and
   "Optional aerial imagery")
-- 2026-12-24: Map data lives on the orphan `data` branch and never in `main`. The one build product kept in
-  `main` is `public/search-index.json`. Data is staged on a branch of its own and published by
-  fast-forwarding `data`. (README, "Rebuilding the data")
+- 2026-12-24: Map data lives on the orphan `data` branch and never in `main`. Two small name files cut from
+  Overture are the exception, because they deploy with the code that reads them: `public/search-index.json`
+  and `public/streets-tlv.json`. Data is staged on a branch of its own and published by fast-forwarding
+  `data`. (README, "Rebuilding the data")
 - 2026-12-24: The Overture release is pinned in `pipeline/config.py`. It changes only as a deliberate edit,
-  with the search index rebuilt in the same change. Nothing reads "latest" at runtime. (README, "Rebuilding
+  with the search index and the street names rebuilt in the same change. Nothing reads "latest" at runtime. (README, "Rebuilding
   the data")
 - 2026-12-24: The code downloaded before the first frame is budgeted in `budget.json`, by size and by number
   of files. Tools and optional layers load with `import()` and stay outside that budget. (README, "Startup is

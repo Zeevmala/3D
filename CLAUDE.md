@@ -17,6 +17,7 @@ npm run dev                       # http://localhost:5173
 bash .factory/check.sh            # the gate: everything below
 bash .factory/check.sh app        # unit tests, typecheck and build, startup budget
 bash .factory/check.sh pipeline   # the data pipeline's unit tests (pip install -r pipeline/requirements.txt first)
+npm run render-check              # after a build, with the data pulled: draws three views in a browser
 ```
 
 On Windows, run the gate in Git Bash or WSL. Rebuilding the data needs WSL (tippecanoe has no Windows build).
@@ -27,7 +28,8 @@ On Windows, run the gate in Git Bash or WSL. Rebuilding the data needs WSL (tipp
 before saying that anything passes.
 
 A passing gate shows that the logic, the types, the build and the startup budget hold. It does not show that
-the map draws. Say what you saw drawn and where you saw it. If nothing drew it, say that.
+the map draws. CI's `render` job does that for three views, without a graphics card, so it says nothing about
+speed. Say what you saw drawn and where you saw it. If nothing drew it, say that.
 
 ## The stop hook
 
@@ -56,7 +58,7 @@ When the branch changes app files, the hook runs the app part of the gate (`npm 
 - `src/`: the app. `style.ts` is the map style, `config.ts` holds extents and presets, `tools/` holds one
   lazily loaded chunk per tool.
 - `pipeline/`: the data build, in numbered order.
-- `tests/`: both test suites.
+- `tests/`: both test suites. `bench/`: the render check and the benchmark (`docs/scorecard.md`).
 - `workers/ofek-proxy/`: the optional imagery proxy.
 - `docs/brain/DECISIONS.md`: decisions in force and questions still open.
 - `.factory/review-checklist.md`: what a review blocks on.
