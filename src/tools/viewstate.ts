@@ -8,6 +8,7 @@
  *   &sun=2026-06-21T14:30           the sun slider's date and time, Israel wall time; left out while it is off
  *   &year=2024                      the aerial photo year; carried for the year slider, which is not built yet
  *   &embed=1                        hide the panels, for an iframe
+ *   &mode=explore                   Explore mode is on; left out for the grab hand
  *   &ui=0                           the map alone, with a handle that brings the interface back
  */
 export const LAYER_IDS = ['buildings', 'labels', 'imagery', 'trails', 'bike', 'forest', 'basins'] as const;
@@ -23,12 +24,14 @@ export interface ViewState {
   embed: boolean;
   /** The interface is hidden. */
   bare: boolean;
+  /** Explore mode is on. */
+  explore: boolean;
 }
 
-const OWN_PARAMS = ['layers', 'sun', 'year', 'embed', 'ui'];
+const OWN_PARAMS = ['layers', 'sun', 'year', 'embed', 'mode', 'ui'];
 const SUN_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 /** True when the address asks for more than a camera. Cheap enough to run before the map starts. */
-export const hasViewState = (search: string): boolean => /[?&](layers|sun|year|embed|ui)=/.test(search);
+export const hasViewState = (search: string): boolean => /[?&](layers|sun|year|embed|mode|ui)=/.test(search);
 
 const isLayerId = (id: string): id is LayerId => (LAYER_IDS as readonly string[]).includes(id);
 
@@ -44,6 +47,7 @@ export function parseViewState(search: string): ViewState {
     year: params.has('year') && Number.isInteger(year) && year >= 2000 && year <= 2100 ? year : null,
     embed: params.get('embed') === '1',
     bare: params.get('ui') === '0',
+    explore: params.get('mode') === 'explore',
   };
 }
 
@@ -65,6 +69,7 @@ export function writeViewState(search: string, state: ViewState): string {
   if (state.sun && SUN_TIME.test(state.sun)) parts.push(`sun=${state.sun}`);
   if (state.year !== null && Number.isInteger(state.year)) parts.push(`year=${state.year}`);
   if (state.embed) parts.push('embed=1');
+  if (state.explore) parts.push('mode=explore');
   if (state.bare) parts.push('ui=0');
   return parts.length ? `?${parts.join('&')}` : '';
 }

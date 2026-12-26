@@ -97,6 +97,31 @@ async function step(frames) {
   return frameStats(deltas);
 }
 
+/** Explore mode at its steepest: turn it on, hold W and the turn key for ten seconds, and time every frame. */
+async function glide() {
+  const map = await theMap();
+  const button = document.querySelector('.explore-button');
+  const { lng, lat } = poseAt(0);
+  map.jumpTo({ center: [lng, lat], zoom: 16.2, bearing: 20, pitch: 72 });
+  await settle();
+  button.click();
+  while (!document.querySelector('html.exploring')) await nextFrame();
+  const press = (type) => { for (const code of ['KeyW', 'ArrowRight']) document.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true })); };
+  const deltas = [];
+  let hidden = false;
+  const start = await nextFrame();
+  press('keydown');
+  for (let last = start; last - start < 10000;) {
+    const now = await nextFrame();
+    deltas.push(now - last);
+    last = now;
+    hidden ||= document.visibilityState !== 'visible';
+  }
+  press('keyup');
+  button.click();
+  return { ...frameStats(deltas), hidden };
+}
+
 /** What is in view, counted from the map's own rendered features. */
 async function inView() {
   const map = await theMap();
@@ -163,7 +188,7 @@ const heapMb = () => (performance.memory ? Math.round(performance.memory.usedJSH
 
 let kept = null;
 window.__bench = {
-  live, settle, fly, step, inView, resolution, page, paintTimes, heapMb,
+  live, settle, fly, glide, step, inView, resolution, page, paintTimes, heapMb,
   picture: async () => pictureStats(await pixels()),
   keep: async () => { kept = await pixels(); },
   changedSinceKept: async () => { const now = await pixels(); return { buildingShare: changedShare(kept, now), ...buildingTone(kept, now) }; },
@@ -183,6 +208,9 @@ if (new URLSearchParams(location.search).get('bench') === 'phone') {
   await settle();
   say('Benchmark: second flight, about 20 seconds.');
   result.secondFlight = await fly();
+  await settle();
+  say('Benchmark: Explore mode, about 10 seconds.');
+  result.exploreGlide = await glide();
   Object.assign(result, { resolution: await resolution(), page: await page(), inView: await inView(), heapMb: heapMb(), userAgent: navigator.userAgent });
   const sent = await fetch('/__bench/result', { method: 'POST', body: JSON.stringify(result) }).then((r) => r.ok, () => false);
   say(`${sent ? 'Done. Sent to the computer.' : 'Done, but the computer did not take the result. Copy this:'}\n${JSON.stringify(result, null, 1)}`);

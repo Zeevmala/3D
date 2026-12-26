@@ -46,6 +46,16 @@ export function closeCard(): void {
 }
 
 /**
+ * On a narrow window the open credits wrap upwards into the card's place, and under Explore's thumb pads. Fold them
+ * back to their button, as the map itself does at the first drag; the button opens them again.
+ */
+export function foldCredits(): void {
+  const credits = document.querySelector('.maplibregl-ctrl-attrib.maplibregl-compact');
+  credits?.classList.remove('maplibregl-compact-show');
+  credits?.removeAttribute('open');
+}
+
+/**
  * Open the tool card with a title. One card at a time: opening a tool closes the one before it, which keeps
  * the map visible on a phone.
  *
@@ -58,11 +68,7 @@ export function openCard(title: string, onClose?: () => void): Card {
   const root = el('section', { id: 'tool-card', role: 'region', ariaLabel: title }, el('header', {}, el('h2', { textContent: title }), closeButton), body);
   closeButton.addEventListener('click', closeCard);
   document.addEventListener('keydown', onKey);
-  // On a narrow window the open credits wrap upwards into the card's place. Fold them back to their button, as
-  // the map itself does at the first drag; the button opens them again.
-  const credits = document.querySelector('.maplibregl-ctrl-attrib.maplibregl-compact');
-  credits?.classList.remove('maplibregl-compact-show');
-  credits?.removeAttribute('open');
+  foldCredits();
   document.body.append(root);
   current = { root, onClose };
   return { body, close: closeCard };

@@ -4,7 +4,7 @@
  * One feature query per click, limited to layers that exist and are switched on, in a box a few pixels
  * around the click (a finger is not a pixel). Nothing is fetched: the answer is in the tiles already drawn.
  */
-import { Popup, type MapGeoJSONFeature, type MapMouseEvent } from 'maplibre-gl';
+import { Popup, type LngLatLike, type MapGeoJSONFeature, type MapMouseEvent } from 'maplibre-gl';
 import { DEFAULT_BUILDING_HEIGHT_M, DEFAULT_EXAGGERATION, METRES_PER_FLOOR } from '../config';
 import { getLang } from '../i18n';
 import { BUILDINGS_3D_MINZOOM, QUERYABLE_BUILDING_LAYERS } from '../style';
@@ -12,6 +12,13 @@ import { el } from './card';
 import type { ToolContext } from './context';
 import { buildingFacts, describeFeatures, INFO_LAYERS } from './info-core';
 import { tt } from './strings';
+
+/** Told of every building a click describes; what it returns is where the popup stands. Explore mode flies there. */
+type BuildingTaker = (building: MapGeoJSONFeature) => LngLatLike;
+let buildingTaker: BuildingTaker | null = null;
+export function takeBuildings(taker: BuildingTaker | null): void {
+  buildingTaker = taker;
+}
 
 /** Half the side of the query box, CSS pixels. */
 const REACH_PX = 5;
@@ -90,5 +97,7 @@ export function showInfo(ctx: ToolContext, e: MapMouseEvent): void {
 
   popup?.remove();
   const anchor = anchorBesidePanel(e.point);
-  popup = new Popup({ maxWidth: `${POPUP_WIDTH_PX}px`, ...(anchor && { anchor }) }).setLngLat(e.lngLat).setDOMContent(content).addTo(map);
+  const taken = building && buildingTaker?.(building);
+  // The taker brings the building to the middle of the view: the popup stands above it there.
+  popup = new Popup({ maxWidth: `${POPUP_WIDTH_PX}px`, ...(taken ? { anchor: 'bottom', offset: 56 } : anchor && { anchor }) }).setLngLat(taken || e.lngLat).setDOMContent(content).addTo(map);
 }

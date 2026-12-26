@@ -24,6 +24,7 @@ const TOOLS: { [K in keyof ToolModules]: () => Promise<ToolModules[K]> } = {
   tour: () => import('./tools/tour'),
   share: () => import('./tools/share'),
   image: () => import('./tools/snapshot'),
+  explore: () => import('./tools/explore'),
 };
 /** The tools that have a button in the panel. */
 type ButtonTool = 'measure' | 'track' | 'sun' | 'tour' | 'share' | 'image';

@@ -1,12 +1,14 @@
 // The layout check CI runs: does the side panel, open or collapsed, cover anything the map shows around it?
 //
 //   npm run layout-check     needs a build and the map data, like the render check
+//   npm run layout-check -- --only explore     one half: panel or explore
 //
 // The built map is opened in a real browser, in English and in Hebrew, at a laptop's, a tablet's and a phone's
 // width. At each width the boxes of the panel and of everything that stands around the map are measured: the zoom
 // buttons, the scale bar, the credits (opened, at their largest), the coordinate readout, the street sign, a tool's
 // card and a click-for-info popup. Two that must not touch and do are a failure, and so is a panel that is not on
-// the right. It measures boxes; whether the result is pleasant to look at still needs a person.
+// the right. Then Explore mode is driven by hand and by key (see explore()
+// below). It measures; whether the result is pleasant to look at still needs a person.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch } from './browser.mjs';
@@ -148,7 +150,58 @@ async function check(lang) {
   return { problems, gaps };
 }
 
-const results = await Promise.all(['en', 'he'].map(check));
+/**
+ * Explore mode, by hand and by key: the ring's ground stays on its pixel while the view turns, a movement writes the
+ * address once, and leaving gives the map its own handlers back.
+ */
+async function explore() {
+  const problems = [];
+  const page = await browser.newPage({ viewport: { width: 800, height: 520 } });
+  await page.addInitScript(() => {
+    window.writes = 0;
+    const write = history.replaceState;
+    history.replaceState = function (...args) { window.writes++; return write.apply(this, args); };
+  });
+  await page.goto(`${home}?mode=explore#12.5/32.735/34.99/125/60`);
+  await page.waitForSelector('html.exploring', { state: 'attached', timeout: 60000 });
+  await page.waitForFunction(() => map.areTilesLoaded() && !map.isMoving(), null, { timeout: 60000 });
+  const still = () => page.waitForFunction(() => !map.isMoving(), null, { timeout: 60000 });
+  await page.evaluate(() => {
+    const at = map.getCenter();
+    window.off = 0;
+    window.follow = () => { const p = map.project(at); window.off = Math.max(window.off, Math.hypot(p.x - 400, p.y - 260)); };
+    map.on('render', window.follow);
+    window.writes = 0;
+  });
+  await page.mouse.move(300, 300);
+  await page.mouse.down();
+  await page.mouse.move(420, 280, { steps: 4 });
+  await page.mouse.up();
+  await still();
+  const turned = await page.evaluate(() => { map.off('render', window.follow); return { off: window.off, bearing: map.getBearing(), writes: window.writes }; });
+  if (Math.abs(turned.bearing - 173) > 2) problems.push(`explore: a drag of 120 px turned the view to ${turned.bearing}, not 173`);
+  if (turned.off > 1) problems.push(`explore: the ring's ground moved ${turned.off.toFixed(1)} px on the screen while turning`);
+  if (turned.writes !== 1) problems.push(`explore: a turn wrote the address ${turned.writes} times`);
+  const from = await page.evaluate(() => { window.writes = 0; return map.getCenter().toArray(); });
+  await page.keyboard.down('w');
+  await page.waitForTimeout(2500);
+  await page.keyboard.up('w');
+  await still();
+  const glided = await page.evaluate(() => ({ to: map.getCenter().toArray(), writes: window.writes }));
+  if (glided.to[0] === from[0]) problems.push('explore: W does not move the ring');
+  if (glided.writes !== 1) problems.push(`explore: a glide wrote the address ${glided.writes} times`);
+  await page.keyboard.press('e');
+  const left = await page.waitForFunction(() => map.dragPan.isEnabled() && map.getMaxPitch() === 80 && !location.search.includes('mode='), null, { timeout: 15000 }).then(() => true, () => false);
+  if (!left) problems.push('explore: leaving does not give the map back as it was');
+  await page.close();
+  return { problems, gaps: {} };
+}
+
+// `-- --only panel` or `-- --only explore` runs half of it.
+const only = process.argv[process.argv.indexOf('--only') + 1];
+const results = [];
+if (only !== 'explore') results.push(...(await Promise.all(['en', 'he'].map(check))));
+if (only !== 'panel') results.push(await explore());
 await browser.close();
 server.close();
 const problems = results.flatMap((r) => r.problems);
@@ -158,4 +211,5 @@ console.log(`Gaps in CSS pixels: ${JSON.stringify(gaps, null, 1)}`);
 console.log(`::notice title=Layout check::${problems.length} problems. Gaps in px: ${JSON.stringify(gaps)}`);
 for (const p of problems) console.log(`::error title=Layout check::${p}`);
 if (problems.length) process.exit(1);
-console.log('Layout check: nothing around the map is covered, with the panel open or collapsed, in either language.');
+if (only !== 'explore') console.log('Layout check: nothing around the map is covered, with the panel open or collapsed, in either language.');
+if (only !== 'panel') console.log('Layout check: Explore mode keeps its ring still and writes the address once a movement.');

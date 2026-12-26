@@ -37,6 +37,9 @@ held when this file was started, each with where it is stated.
 - 2026-12-26: The side panel is docked to the right in both languages, by the owner's instruction, and it
   folds as a whole and section by section. Nothing around the map may stand under it; `npm run layout-check`
   holds that in CI. (README, "The panel is on the right in both languages, and it folds")
+- 2026-12-26: Explore mode is a second way to move the camera, by the owner's instruction; the grab hand stays the
+  default. It is written from scratch, with nothing taken from the product that gave the idea. Its tilt stops at 72
+  degrees, because 80 draws a quarter more city than that. (README, "Explore mode drives the camera")
 
 ## Open
 

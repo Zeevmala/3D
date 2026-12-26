@@ -10,6 +10,7 @@ export interface ToolModules {
   tour: typeof import('./tour');
   share: typeof import('./share');
   image: typeof import('./snapshot');
+  explore: typeof import('./explore');
 }
 
 /** What the page gives a tool. Tools reach the map and each other only through this. */

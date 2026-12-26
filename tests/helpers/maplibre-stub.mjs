@@ -10,3 +10,6 @@ export class Popup {
   addTo(map) { this.map = map; Popup.open.push(this); return this; }
   remove() { Popup.open = Popup.open.filter((p) => p !== this); return this; }
 }
+export class LngLat {
+  constructor(lng, lat) { this.lng = lng; this.lat = lat; }
+}

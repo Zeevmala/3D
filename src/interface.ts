@@ -21,23 +21,31 @@ const WORDS = {
   zoom: { en: 'Zoom', he: 'התקרבות והתרחקות' },
   stop: { en: 'Stop a camera flight, or close what is open', he: 'עצירת טיסת המצלמה, או סגירת מה שפתוח' },
   toggle: { en: 'Hide or show the interface', he: 'הסתרה או הצגה של הממשק' },
+  explore: { en: 'Explore: circle a point on the ground (E)', he: 'סיור חופשי: הקפה של נקודה על הקרקע (E)' },
+  exploreLine: { en: 'Explore mode on or off', he: 'הפעלה או כיבוי של סיור חופשי' },
+  ring: { en: 'Slide the ring over the ground', he: 'החלקת הטבעת על פני השטח' },
+  aroundRing: { en: 'Turn and tilt around the ring', he: 'סיבוב והטיה סביב הטבעת' },
+  toRing: { en: 'Zoom to the ring', he: 'התקרבות אל הטבעת' },
   help: { en: 'This list', he: 'הרשימה הזו' },
 } as const;
 type Word = keyof typeof WORDS;
 const w = (word: Word): string => WORDS[word][getLang()];
 
-/** What the sheet lists: the keys of one action, and the action. Tools with keys of their own add to it. */
+/** What the sheet lists: the keys of one action, and the action. */
 type Line = [keys: string[], what: string];
-export const KEY_LINES: (() => Line)[] = [
-  () => [[w('drag'), '← ↑ ↓ →'], w('move')],
-  () => [[w('rightDrag'), 'Shift + ← ↑ ↓ →'], w('turn')],
-  () => [[w('wheel'), '+', '−'], w('zoom')],
-  () => [['Esc'], w('stop')],
-  () => [['H'], w('toggle')],
-  () => [['?'], w('help')],
+const keyLines = (exploring: boolean): Line[] => [
+  ...(exploring
+    ? [[['W A S D', w('rightDrag')], w('ring')], [[w('drag'), '← ↑ ↓ →'], w('aroundRing')], [[w('wheel'), '+', '−'], w('toRing')]] satisfies Line[]
+    : [[[w('drag'), '← ↑ ↓ →'], w('move')], [[w('rightDrag'), 'Shift + ← ↑ ↓ →'], w('turn')], [[w('wheel'), '+', '−'], w('zoom')]] satisfies Line[]),
+  [['E'], w('exploreLine')],
+  [['Esc'], w('stop')],
+  [['H'], w('toggle')],
+  [['?'], w('help')],
 ];
 
 const EYE = "<svg width='20' height='20' viewBox='0 0 20 20' fill='none' stroke='currentColor' stroke-width='1.6' aria-hidden='true'><path d='M1.5 10S4.5 4.5 10 4.5 18.5 10 18.5 10 15.5 15.5 10 15.5 1.5 10 1.5 10Z'/><circle cx='10' cy='10' r='2.6'/>";
+
+const EXPLORE_ICON = "<svg width='20' height='20' viewBox='0 0 20 20' fill='none' stroke='currentColor' stroke-width='1.6' aria-hidden='true'><ellipse cx='10' cy='13' rx='8' ry='4'/><path d='M10 13V3'/><circle cx='10' cy='3' r='1.4' fill='currentColor'/></svg>";
 
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]>, ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
   const node = Object.assign(document.createElement(tag), props);
@@ -54,10 +62,9 @@ export function isTyping(e: KeyboardEvent): boolean {
 
 export const isBare = (): boolean => document.documentElement.classList.contains('bare');
 
-function openSheet(): void {
+function openSheet(exploring: boolean): void {
   const list = make('dl', {});
-  for (const line of KEY_LINES) {
-    const [keys, what] = line();
+  for (const [keys, what] of keyLines(exploring)) {
     list.append(make('dt', {}, ...keys.flatMap((key, i) => [i ? ' ' : '', make('kbd', { textContent: key, dir: 'auto' })])), make('dd', { textContent: what }));
   }
   const close = make('button', { type: 'button', textContent: '×', title: w('close') });
@@ -84,12 +91,22 @@ export function startInterface(ctx: ToolContext): void {
     b.setAttribute('aria-label', name);
     return b;
   };
+  const exploreButton = button({ className: 'explore-button', innerHTML: EXPLORE_ICON }, w('explore'));
+  const exploring = (): boolean => exploreButton.getAttribute('aria-pressed') === 'true';
+  exploreButton.setAttribute('aria-pressed', 'false');
+  const toggleExplore = (): void => {
+    ctx.tool('explore')
+      .then((mode) => exploreButton.setAttribute('aria-pressed', String(mode.toggle(ctx))))
+      .catch((e) => console.error('explore:', e));
+  };
+  exploreButton.addEventListener('click', toggleExplore);
+  if (/[?&]mode=explore(&|$)/.test(location.search)) toggleExplore();
   const hideButton = button({ className: 'hide-button', innerHTML: `${EYE}<path d='M3 17 17 3'/></svg>` }, w('hide'));
   const handle = button({ id: 'show-interface', innerHTML: `${EYE}</svg>` }, w('show'));
-  document.querySelector('.maplibregl-ctrl-top-left .maplibregl-ctrl-group')?.append(hideButton);
+  document.querySelector('.maplibregl-ctrl-top-left .maplibregl-ctrl-group')?.append(exploreButton, hideButton);
   document.body.append(handle);
   const keysButton = make('button', { type: 'button', id: 'keys-button', textContent: w('keys') });
-  keysButton.addEventListener('click', openSheet);
+  keysButton.addEventListener('click', () => openSheet(exploring()));
   document.getElementById('tools')?.append(keysButton);
 
   const setBare = (bare: boolean): void => {
@@ -109,7 +126,8 @@ export function startInterface(ctx: ToolContext): void {
     if (e.repeat || isTyping(e)) return;
     // By place on the keyboard as well as by letter: with a Hebrew layout the H key types another letter.
     if (e.code === 'KeyH' || e.key === 'h') setBare(!isBare());
-    else if (e.key === '?' || (e.code === 'Slash' && e.shiftKey)) openSheet();
+    else if (e.key === '?' || (e.code === 'Slash' && e.shiftKey)) openSheet(exploring());
+    else if (e.code === 'KeyE' || e.key === 'e') toggleExplore();
     else return;
     e.preventDefault();
   });
