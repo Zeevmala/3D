@@ -39,6 +39,9 @@ held when this file was started, each with where it is stated.
 - 2026-12-26: `public/sea-beyond.json` is a third small file cut from Overture that is kept in `main`, beside the two
   name files. It is a stopgap until the pipeline cuts the ocean wider, and goes then. (README, "Things that are not
   obvious")
+- 2026-12-26: The side panel is docked to the right in both languages, by the owner's instruction, and it
+  folds as a whole and section by section. Nothing around the map may stand under it; `npm run layout-check`
+  holds that in CI. (README, "The panel is on the right in both languages, and it folds")
 
 ## Open
 

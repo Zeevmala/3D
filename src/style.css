@@ -60,11 +60,12 @@ html, body { height: 100%; margin: 0; }
 }
 [data-panel='closed'] #panel { display: none; }
 /* The panel's own button lies over its top right corner, so the header keeps clear of it in both directions. */
-#panel header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 0 52px 0 16px; }
+#panel header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 8px; padding: 0 52px 0 16px; }
 /* Only the part under the header scrolls, so nothing ever passes under that button. */
 #panel-body { overflow-y: auto; min-height: 0; padding: 0 16px 14px; }
-h1 { font-size: 1.2rem; font-weight: 600; margin: 0; line-height: 1.25; }
-.subtitle { margin: 2px 0 0; font-size: 0.82rem; color: var(--ink-soft); }
+/* Sized so the Hebrew title keeps to one line beside the language button; the subtitle has the row below to itself. */
+h1 { font-size: 1.1rem; font-weight: 600; margin: 0; line-height: 1.25; }
+.subtitle { flex-basis: 100%; margin: 2px 0 0; font-size: 0.82rem; color: var(--ink-soft); }
 h2 { font-size: 0.78rem; font-weight: 600; margin: 0; color: var(--ink-soft); }
 /* Each section folds under its heading. */
 details { margin-block-start: 10px; padding-block-start: 4px; border-block-start: 1px solid var(--line); }
