@@ -8,6 +8,7 @@ import { FakeElement, resetPage } from './helpers/page.mjs';
 
 resetPage();
 const { hidePanelOnPhone, initPanel, viewPadding } = await import('../src/panel.ts');
+const { anchorBesidePanel } = await import('../src/tools/info.ts');
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const html = read('../index.html');
 const css = read('../src/style.css');
@@ -118,6 +119,21 @@ test('on a phone the panel makes way for the map; on a wide window it stays', ()
   initPanel();
   hidePanelOnPhone();
   assert.equal(wide.doc.documentElement.dataset.panel, 'open');
+});
+
+test('an info popup next to the open panel opens to the left of the click, and nowhere else is forced', () => {
+  const { doc } = page();
+  // No panel on screen (collapsed, or an embed): MapLibre chooses the side.
+  assert.equal(anchorBesidePanel({ x: 1200, y: 400 }), undefined);
+  const panel = Object.assign(new FakeElement('aside'), { id: 'panel' });
+  panel.getBoundingClientRect = () => ({ left: 978, top: 12, right: 1268, bottom: 650, width: 290, height: 638 });
+  doc.body.append(panel);
+  // 280 px wide and centred on the click, it clears the panel while the click is at least 140 px to its left.
+  assert.equal(anchorBesidePanel({ x: 838, y: 400 }), undefined);
+  assert.equal(anchorBesidePanel({ x: 839, y: 400 }), 'bottom-right');
+  assert.equal(anchorBesidePanel({ x: 948, y: 120 }), 'top-right', 'near the top of the window the card hangs below the click');
+  panel.getBoundingClientRect = () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 });
+  assert.equal(anchorBesidePanel({ x: 948, y: 400 }), undefined, 'a collapsed panel has no box');
 });
 
 test('storage that is blocked leaves a panel that still works', () => {

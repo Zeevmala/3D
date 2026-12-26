@@ -221,7 +221,7 @@ Whether the panel is open is written on `<html data-panel>` by the script in `in
 is on screen: collapsed on a phone, otherwise as the visitor left it (`src/panel.ts` keeps the panel's
 state and the open sections in `localStorage`). Nothing around the map may end up under the panel: its
 height stops short of the credits (`--below`), cards, the readout and the street sign centre on the part
-of the map it leaves free (`--ps`), an info popup that opens under it slides the map clear
+of the map it leaves free (`--ps`), an info popup beside it opens to the left of the click
 (`src/tools/info.ts`), and on a phone the panel folds when a tool or a popup opens. The opening view pads
 the right side in the map (`viewPadding`) and in the picture shown first (`index.html`) alike.
 `npm run layout-check` measures all of it in a browser, in both languages at three widths, and CI runs it.

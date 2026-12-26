@@ -14,12 +14,13 @@
   font-family: 'Rubik', 'Noto Sans Hebrew', system-ui, sans-serif;
   color: var(--ink);
   /* --ps: what the open panel takes from the map's right side; cards and the readout centre on what is left.
-     --below: room kept under the panel for what stands at the bottom of the map: the credits in the corner. */
+     --below: room kept under the panel for what stands at the bottom of the map: the credits in the corner,
+     which take two lines when open on all but the widest windows. */
   --ps: 0px;
-  --below: 34px;
+  --below: 58px;
 }
 @media (min-width: 641px) { [data-panel='open']:not(.embed) { --ps: 314px; } }
-/* A narrow window wraps the open credits onto several lines. */
+/* A narrow window wraps the open credits onto three or four lines. */
 @media (max-width: 720px) { :root { --below: 96px; } }
 /* On a phone the panel lies over the map, so it also stops above the street sign. */
 @media (max-width: 640px) { :root { --below: 140px; } }

@@ -106,12 +106,12 @@ async function check(lang) {
     if (tool.card && (tool.card.l < 0 || tool.card.r > tool.window.r)) problems.push(`${at}: the tool's card runs off the window (${JSON.stringify(tool.card)})`);
     await page.keyboard.press('Escape');
 
-    // A click on the map just left of the open panel: the popup must come out from under it.
+    // A click on the map just left of the open panel: the popup must open clear of it.
     if (wide && open.panel) {
       await setPanel(page, true);
       await page.mouse.click(open.panel.l - 30, Math.round((open.panel.t + open.panel.b) / 2));
       await page.waitForSelector('.maplibregl-popup', { timeout: 20000 });
-      await page.waitForTimeout(900);
+      await settle(page);
       const info = await measure(page);
       await page.screenshot({ path: join(shots, `${lang}-${size.name}-popup.png`) });
       apart(info, 'panel', 'popup');
