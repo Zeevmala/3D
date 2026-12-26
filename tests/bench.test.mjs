@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { KEYFRAMES, PATH_SECONDS, poseAt } from '../bench/path.mjs';
 import { startServer } from '../bench/server.mjs';
-import { breaches, changedShare, frameStats, pictureStats } from '../bench/stats.mjs';
+import { breaches, buildingTone, changedShare, frameStats, pictureStats } from '../bench/stats.mjs';
 
 test('the camera path passes through its keyframes, stops at both ends, and turns the short way', () => {
   for (const k of KEYFRAMES) {
@@ -38,6 +38,13 @@ test('a one-colour picture is told from a drawn one', () => {
   assert.ok(pictureStats(drawn).colours > 10);
   assert.equal(changedShare(blank, blank), 0);
   assert.ok(changedShare(blank, drawn) > 0.8);
+});
+
+test('the brightness of the buildings counts only the pixels they cover', () => {
+  const picture = (...greys) => Uint8Array.from(greys.flatMap((g) => [g, g, g, 255]));
+  const ground = picture(200, 200, 200, 200, 200);
+  assert.deepEqual(buildingTone(picture(200, 20, 120, 150, 30), ground), { buildingLight: 120, nearBlackShare: 0.5 });
+  assert.deepEqual(buildingTone(ground, ground), {});
 });
 
 test('a broken limit is reported, and so is a number that is missing', () => {

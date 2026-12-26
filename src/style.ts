@@ -122,6 +122,20 @@ function placeLabels(lang: Lang): LayerSpecification[] {
   ];
 }
 
+/** Land cover colours; built-up land pales as the camera comes down to it. */
+const landCover = (urban: string): ExpressionSpecification => [
+  'match', ['get', 'subtype'],
+  'forest', '#7fa26a',
+  'shrub', '#b5bb86',
+  'grass', '#b9cf8f',
+  'crop', '#cfd59a',
+  'wetland', '#9fc5b0',
+  'barren', '#e3d2ac',
+  'urban', urban,
+  'snow', '#ffffff',
+  'rgba(0,0,0,0)',
+];
+
 export function buildStyle(lang: Lang = 'en'): StyleSpecification {
   const dem = {
     type: 'raster-dem' as const,
@@ -188,21 +202,10 @@ export function buildStyle(lang: Lang = 'en'): StyleSpecification {
         source: 'base9',
         'source-layer': 'land_cover',
         paint: {
-          'fill-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.5, 13, 0.3],
+          // The relief's green stands for low ground. Under a city seen close up it would be wrong, so there the built-up cover hides it.
+          'fill-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.5, 13, 0.3, 15, ['match', ['get', 'subtype'], 'urban', 0.85, 0.3]],
           'fill-antialias': false,
-          'fill-color': [
-            'match',
-            ['get', 'subtype'],
-            'forest', '#7fa26a',
-            'shrub', '#b5bb86',
-            'grass', '#b9cf8f',
-            'crop', '#cfd59a',
-            'wetland', '#9fc5b0',
-            'barren', '#e3d2ac',
-            'urban', '#cfc6bb',
-            'snow', '#ffffff',
-            'rgba(0,0,0,0)',
-          ],
+          'fill-color': ['interpolate', ['linear'], ['zoom'], 13, landCover('#cfc6bb'), 15, landCover('#d0cbc1')],
         },
       },
       {

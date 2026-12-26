@@ -4,7 +4,7 @@
 // that is published. On a laptop the runner calls window.__bench; on a phone (?bench=phone) it runs by itself,
 // shows the numbers and hands them to the server.
 import { PATH_SECONDS, poseAt } from './path.mjs';
-import { changedShare, frameStats, pictureStats } from './stats.mjs';
+import { buildingTone, changedShare, frameStats, pictureStats } from './stats.mjs';
 
 const nextFrame = () => new Promise(requestAnimationFrame);
 const paints = { lcp: null };
@@ -166,7 +166,7 @@ window.__bench = {
   live, settle, fly, step, inView, resolution, page, paintTimes, heapMb,
   picture: async () => pictureStats(await pixels()),
   keep: async () => { kept = await pixels(); },
-  changedSinceKept: async () => changedShare(kept, await pixels()),
+  changedSinceKept: async () => { const now = await pixels(); return { buildingShare: changedShare(kept, now), ...buildingTone(kept, now) }; },
 };
 
 if (new URLSearchParams(location.search).get('bench') === 'phone') {

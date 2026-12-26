@@ -50,6 +50,7 @@ address to open on a phone on the same Wi-Fi and waits for the phone's numbers. 
 | Draw calls, triangles per frame, city view | 213 to 270 and 1.7 to 2.4 million, redrawn without pause (measured) | 28 and 350,000 | 250 and 3 million | wrapped WebGL calls | software |
 | Cast shadows by sun time | cascades | none | cascades, any date and hour | still picture | review |
 | Facades | textures from photographs | flat colour | drawn, chosen by building attributes | still picture | review |
+| Brightness of the buildings, city view | bright and near white (by eye) | not measured | middle at least 160 of 255, nearly black at most 0.6% | pixels that change when the buildings are switched off, 960 x 540 | CI |
 
 ## UI and UX
 
@@ -81,17 +82,18 @@ load time.
 
 Each pull request adds a column. Same commands, same machine without a graphics card, so only numbers that carry over are here.
 
-| City view | Before (`35a80e6`) | Close-up tier | Sun and shadows | Drawn facades | Sign, labels, picture, quality | Opening view |
-|---|---|---|---|---|---|---|
-| Close-up detail loaded around the camera | 0 km² | 34.4 km² in 8 tiles | 34.4 km² | 34.4 km² | 34.4 km² | the same |
-| Downloaded before the first live frame | 1.45 MB, 30 requests | 1.68 MB, 36 requests | 1.68 MB, 37 requests | 1.69 MB, 37 requests | 1.82 MB, 40 requests | 1.83 MB, 40 requests |
-| Graphics memory asked for, 1280 x 720 | 191 MB | 209 MB | 275 MB | 290 MB | 290 MB, and about 29 MB of edge samples the count does not see | the same |
-| Draw calls, triangles per frame, camera still | 28 and 350,000 | 54 and 337,000 | 55 and 466,000 | 55 and 466,000 | 55 and 466,000 | the same |
-| Draw calls, triangles per frame, camera moving | not measured | not measured | about 255 and 1.45 million | about 255 and 1.45 million | about 255 and 1.45 million on High | the same |
-| Startup code (`npm run budget`) | 465.9 KB | 466.0 KB | 466.0 KB | 466.3 KB | 468.0 KB | 468.8 KB |
-| Edge samples per pixel, screen of one pixel per CSS pixel | 0 | 0 | 0 | 0 | 4 | the same |
-| Stops of the path that name a street | 0 of 21 | 0 | 0 | 0 | 18 of 21 (the rest are over the Azrieli block, far from any) | the same |
-| Labels in the Hebrew interface | English | English | English | English | Hebrew | the same |
-| Controls under 24 px | 1 | 1 | 1 | 1 | 0 | the same |
-| Downloaded before the first live frame, home view | 4.53 MB, 43 requests | | | | 4.61 MB, 44 requests (the opening picture is 79 KB) | 3.88 MB, 34 requests |
-| Opening view shows the whole country, 1280 x 720 | no: cut off in the south | no | no | no | no | yes |
+| City view | Before (`35a80e6`) | Close-up tier | Sun and shadows | Drawn facades | Sign, labels, picture, quality | Opening view | Colour and glass |
+|---|---|---|---|---|---|---|---|
+| Close-up detail loaded around the camera | 0 km² | 34.4 km² in 8 tiles | 34.4 km² | 34.4 km² | 34.4 km² | the same | the same |
+| Downloaded before the first live frame | 1.45 MB, 30 requests | 1.68 MB, 36 requests | 1.68 MB, 37 requests | 1.69 MB, 37 requests | 1.82 MB, 40 requests | 1.83 MB, 40 requests | the same |
+| Graphics memory asked for, 1280 x 720 | 191 MB | 209 MB | 275 MB | 290 MB | 290 MB, and about 29 MB of edge samples the count does not see | the same | the same |
+| Draw calls, triangles per frame, camera still | 28 and 350,000 | 54 and 337,000 | 55 and 466,000 | 55 and 466,000 | 55 and 466,000 | the same | the same |
+| Draw calls, triangles per frame, camera moving | not measured | not measured | about 255 and 1.45 million | about 255 and 1.45 million | about 255 and 1.45 million on High | the same | the same |
+| Startup code (`npm run budget`) | 465.9 KB | 466.0 KB | 466.0 KB | 466.3 KB | 468.0 KB | 468.8 KB | 468.9 KB |
+| Edge samples per pixel, screen of one pixel per CSS pixel | 0 | 0 | 0 | 0 | 4 | the same | the same |
+| Stops of the path that name a street | 0 of 21 | 0 | 0 | 0 | 18 of 21 (the rest are over the Azrieli block, far from any) | the same | the same |
+| Labels in the Hebrew interface | English | English | English | English | Hebrew | the same | the same |
+| Controls under 24 px | 1 | 1 | 1 | 1 | 0 | the same | the same |
+| Downloaded before the first live frame, home view | 4.53 MB, 43 requests | | | | 4.61 MB, 44 requests (the opening picture is 79 KB) | 3.88 MB, 34 requests | the same |
+| Opening view shows the whole country, 1280 x 720 | no: cut off in the south | no | no | no | no | yes | the same |
+| Middle brightness of the buildings, and their nearly black share | | | | | | 144, 1.3% | 174, 0% |

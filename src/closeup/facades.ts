@@ -33,7 +33,7 @@ export const PATTERN = 4;
 export const BAY_M = 3.4;
 
 /** Wall colours, sRGB: Tel Aviv's whites, creams and sands. The building's number picks one of a use's run. */
-export const PLASTER = ['#f4f0e6', '#ece2cd', '#f1e6d2', '#e4d3b8', '#e9d9c4', '#dccbb4', '#d8d6d0', '#c9ccce'] as const;
+export const PLASTER = ['#f6f4ee', '#f0e9dc', '#f4eee2', '#ebe0cf', '#eee4d7', '#e3d8c9', '#dddcd8', '#d0d3d5'] as const;
 
 export function facadeOf(b: Building, seed: number): { layer: number; plaster: number } {
   if (!b.heightKnown) return { layer: FACADE.plain, plaster: 0 };

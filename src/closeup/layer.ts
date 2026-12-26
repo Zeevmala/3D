@@ -42,6 +42,8 @@ const GROUND_REACH = 11000;
 /** Haze thickens between these shares of the reach, so buildings fade out before they stop. */
 const HAZE = { start: 0.41, end: 0.955 };
 const PARAPET_M = 0.9;
+/** The share of light, red, green and blue, that a pale city returns when seen from above: roofs, walls, asphalt and trees taken together. */
+const CITY_ALBEDO = new Vector3(0.36, 0.37, 0.37);
 /** With no sun time set, shadows are those of this moment: a real afternoon sun, and the same in every session. */
 const RESTING_SUN = new Date('2026-09-22T12:30:00Z');
 /** Three pictures, 2048 x 2048 each at best: about 0.2 to 0.4 m a texel beside a street-level camera, 1 to 3 m at the far end. */
@@ -113,8 +115,8 @@ export class CloseupLayer implements CustomLayerInterface {
     this.uniforms = {
       uGround: { value: null }, uGroundBox: { value: new Vector4() }, uGroundDefault: { value: 0 },
       uRamp: { value: options.ramp.map(([h, c]) => new Vector4(h, ...linear(c))) }, uUnknown: { value: new Vector3(...linear(options.unknownColour)) },
-      uEye: { value: new Vector3() }, uSun: { value: new Vector3(0, 0, 1) }, uSunColour: { value: new Vector3(1.1, 1.02, 0.88) },
-      uSkyColour: { value: new Vector3(0.3, 0.35, 0.43) }, uBounce: { value: new Vector3(0.2, 0.18, 0.15) },
+      uEye: { value: new Vector3() }, uSun: { value: new Vector3(0, 0, 1) }, uSunColour: { value: new Vector3() },
+      uSkyColour: { value: new Vector3() }, uBounce: { value: new Vector3() }, uSky: { value: new Vector3(...linear('#8fc2ee')) }, uStreet: { value: new Vector3() },
       uHaze: { value: new Vector3(...linear('#efeae0')) }, uHazeRange: { value: new Vector2() },
       uPlaster: { value: PLASTER.map((c) => new Vector3(...linear(c))) }, uFacades: { value: 1 }, uArt: { value: null }, uNight: { value: 0 },
       uShadow: { value: null }, uShadowMatrix: { value: Array.from({ length: SHADOWS.count }, () => new Matrix4()) },
@@ -355,15 +357,20 @@ export class CloseupLayer implements CustomLayerInterface {
     const set = (name: string, low: number[], day: number[], scale: number): void => {
       (this.uniforms[name].value as Vector3).set(...(low.map((v, i) => (v + (day[i] - v) * high) * scale) as [number, number, number]));
     };
-    set('uSunColour', [1.15, 0.55, 0.22], [1.1, 1.02, 0.88], sun);
-    set('uSkyColour', [0.26, 0.27, 0.36], [0.3, 0.35, 0.43], 0.3 + 0.7 * daylight);
-    set('uBounce', [0.15, 0.13, 0.13], [0.2, 0.18, 0.15], 0.3 + 0.7 * daylight);
+    set('uSunColour', [1.15, 0.55, 0.22], [1.1, 1.05, 0.96], sun);
+    set('uSkyColour', [0.26, 0.27, 0.36], [0.41, 0.46, 0.54], 0.3 + 0.7 * daylight);
+    set('uBounce', [0.15, 0.13, 0.13], [0.42, 0.40, 0.37], 0.3 + 0.7 * daylight);
     this.uniforms.uNight.value = smooth(0.25, 0.9, 1 - daylight);
     // MapLibre drew the ground fully lit, so shade is the share of that light that came from the sun.
     const direct = this.uniforms.uSunColour.value.y * Math.sin(h);
     this.uniforms.uShade.value = Math.min(0.62, direct / (direct + this.uniforms.uSkyColour.value.y));
-    const fog = this.map.getSky()?.['fog-color'];
-    if (typeof fog === 'string' && /^#[0-9a-f]{6}$/i.test(fog)) (this.uniforms.uHaze.value as Vector3).set(...linear(fog));
+    // Glass shows its surroundings. Streets and roofs together throw back about this much of the light they get.
+    const { uSunColour, uSkyColour, uStreet } = this.uniforms as Record<string, IUniform<Vector3>>;
+    uStreet.value.copy(uSunColour.value).multiplyScalar(Math.max(0, Math.sin(h))).add(uSkyColour.value).multiply(CITY_ALBEDO);
+    const drawn = this.map.getSky();
+    for (const [name, colour] of [['uHaze', drawn?.['fog-color']], ['uSky', drawn?.['sky-color']]] as const) {
+      if (typeof colour === 'string' && /^#[0-9a-f]{6}$/i.test(colour)) (this.uniforms[name].value as Vector3).set(...linear(colour));
+    }
     // Fades in above the zoom where this layer takes over, so passing it at night shows no step.
     (this.uniforms.uDusk.value as Vector4).set(0.02, 0.03, 0.08, 0.72 * (1 - daylight) * smooth(0, 0.8, this.map.getZoom() - this.options.minzoom));
   }
