@@ -6,6 +6,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { PMTiles, Protocol } from 'pmtiles';
 import { BASE_ARCHIVE, COUNTRY_BOUNDS, DATA_BASE, MAX_BOUNDS } from './config';
 import { applyLang, getLang } from './i18n';
+import { initPanel, viewPadding } from './panel';
 import { smoothEdges } from './quality';
 import { LightScaleControl } from './scale';
 import { pixelRatio, settings } from './settings';
@@ -15,6 +16,7 @@ import { initUi } from './ui';
 
 function main(): void {
   applyLang();
+  initPanel();
   // ?embed=1 hides the panels, for an iframe on another page (style.css). The map then waits for Ctrl + scroll
   // or two fingers, so scrolling the host page does not zoom the map by accident.
   const embed = /[?&]embed=1(&|$)/.test(location.search);
@@ -29,10 +31,8 @@ function main(): void {
   // Shared by both archives: the base map's three sources read the same tiles, and so do the plain and the close-up buildings.
   addProtocol('pmtiles', shared as unknown as Parameters<typeof addProtocol>[1]);
 
-  // Keep the country clear of the control panel, which sits at the inline-start edge on wide screens.
-  const panelPad = innerWidth > 640 && !embed ? 320 : 30;
-  // Extra bottom padding: the fit is computed for a top-down view, and pitch pushes the south edge off-screen.
-  const padding = { top: 30, bottom: 110, left: getLang() === 'he' ? 30 : panelPad, right: getLang() === 'he' ? panelPad : 30 };
+  // Keep the country clear of the control panel, which is docked to the right on wide screens.
+  const padding = viewPadding(embed);
 
   // Asked before the map exists: with `hash: true` it writes its own # into the address as it is made.
   const linked = location.hash.length > 1;
@@ -53,9 +53,8 @@ function main(): void {
     canvasContextAttributes: { antialias: smoothEdges(settings.quality, devicePixelRatio) },
   });
 
-  // Controls sit opposite the panel: panel at inline-start, controls at inline-end.
-  const controlSide = getLang() === 'he' ? 'top-left' : 'top-right';
-  map.addControl(new NavigationControl({ visualizePitch: true }), controlSide);
+  // The zoom buttons sit opposite the panel, which is on the right whatever the language.
+  map.addControl(new NavigationControl({ visualizePitch: true }), 'top-left');
   // Not MapLibre's ScaleControl: with terrain on, it reads the depth buffer back from the GPU on every move.
   map.addControl(new LightScaleControl(), 'bottom-left');
   map.addControl(new AttributionControl({ compact: true }), 'bottom-right');

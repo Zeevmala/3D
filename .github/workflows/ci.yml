@@ -39,11 +39,17 @@ jobs:
       # Withholds the map data and expects the check to fail: a check that cannot fail proves nothing.
       - run: npm run render-check -- --self-test
         if: success() || failure()
+      # Opens the map at a laptop's, a tablet's and a phone's width, in English and Hebrew, and fails if the side
+      # panel, open or collapsed, covers the credits, the scale, the zoom buttons, a tool's card or an info popup.
+      - run: npm run layout-check
+        if: success() || failure()
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with:
           name: render-check
-          path: bench/results/render-check
+          path: |
+            bench/results/render-check
+            bench/results/layout-check
   pipeline:
     runs-on: ubuntu-latest
     steps:

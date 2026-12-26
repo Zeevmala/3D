@@ -3,6 +3,7 @@ import type { PMTiles } from 'pmtiles';
 import { addBuildingsWhenNeeded, addCloseupWhenNeeded } from './buildings';
 import { COUNTRY_BOUNDS, DEFAULT_EXAGGERATION, PRESETS, STREET_BOUNDS } from './config';
 import { applyLang, getLang, setLang, t } from './i18n';
+import { hidePanelOnPhone, viewPadding } from './panel';
 import type { Quality } from './quality';
 import { LAYERS_UNDER_IMAGERY, OFEK_ENABLED, OFEK_LAYER_ID } from './ofek';
 import { BUILDING_LAYERS, BUILDINGS_3D_MINZOOM, CLOSEUP_MINZOOM, HEIGHT_RAMP, LABEL_LAYERS, QUERYABLE_BUILDING_LAYERS, UNKNOWN_HEIGHT_COLOR } from './style';
@@ -82,9 +83,8 @@ function renderPresets(map: MlMap): void {
     b.addEventListener('click', onClick);
     box.append(b);
   };
-  const panelPad = innerWidth > 640 ? 320 : 30;
-  const padding = { top: 30, bottom: 110, left: getLang() === 'he' ? 30 : panelPad, right: getLang() === 'he' ? panelPad : 30 };
-  add(t('country'), () => map.fitBounds(COUNTRY_BOUNDS, { pitch: 35, bearing: 0, padding, duration: 2500 }));
+  // Worked out at the click: the panel may have been collapsed or the window resized since.
+  add(t('country'), () => map.fitBounds(COUNTRY_BOUNDS, { pitch: 35, bearing: 0, padding: viewPadding(), duration: 2500 }));
   for (const p of PRESETS) {
     add(p[getLang()], () =>
       map.flyTo({ center: p.center, zoom: p.zoom, pitch: p.pitch, bearing: p.bearing, duration: 4500, essential: true }),
@@ -134,11 +134,7 @@ export function initUi(map: MlMap, base: PMTiles, loader: TileLoader): void {
       clearTimeout(addressTimer);
       addressTimer = window.setTimeout(() => void ctx.tool('share').then((share) => share.syncAddress(ctx)).catch(failed), 300);
     },
-    showMap() {
-      if (!matchMedia('(max-width: 640px)').matches) return;
-      panel.hidden = true;
-      toggle.setAttribute('aria-expanded', 'false');
-    },
+    showMap: hidePanelOnPhone,
   };
 
   // An address that carries layers or a sun time (a shared link) is applied once the layer toggles exist.
@@ -150,7 +146,10 @@ export function initUi(map: MlMap, base: PMTiles, loader: TileLoader): void {
 
   $('tools').addEventListener('click', (e) => {
     const name = (e.target as HTMLElement).closest<HTMLElement>('[data-tool]')?.dataset.tool as ButtonTool | undefined;
-    if (name) ctx.tool(name).then((tool) => tool.open(ctx)).catch(failed);
+    if (!name) return;
+    // On a phone the card would open under the panel.
+    ctx.showMap();
+    ctx.tool(name).then((tool) => tool.open(ctx)).catch(failed);
   });
   const searchInput = $<HTMLInputElement>('search-input');
   searchInput.addEventListener(
@@ -165,20 +164,9 @@ export function initUi(map: MlMap, base: PMTiles, loader: TileLoader): void {
 
   $('lang').addEventListener('click', () => {
     setLang(getLang() === 'he' ? 'en' : 'he');
-    // Reload so map controls swap sides with the text direction; the URL hash keeps the camera.
+    // Reload so the map's labels and the page's direction change together; the URL hash keeps the camera.
     location.reload();
   });
-
-  const panel = $('panel');
-  const toggle = $('panel-toggle');
-  toggle.addEventListener('click', () => {
-    panel.hidden = !panel.hidden;
-    toggle.setAttribute('aria-expanded', String(!panel.hidden));
-  });
-  if (matchMedia('(max-width: 640px)').matches) {
-    panel.hidden = true;
-    toggle.setAttribute('aria-expanded', 'false');
-  }
 
   const slider = $<HTMLInputElement>('exaggeration');
   const sliderOut = $('exaggeration-value');

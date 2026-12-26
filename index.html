@@ -13,6 +13,11 @@
   <body>
     <div id="map"></div>
     <script>
+      // The side panel: collapsed on a phone, otherwise as the visitor left it (src/panel.ts keeps "0..." for collapsed).
+      // Decided here, before the panel is on screen, so it never shows and then goes.
+      let shut = innerWidth <= 640;
+      try { shut ||= localStorage.getItem('israel-3d-panel')[0] === '0'; } catch { /* nothing kept, or storage is blocked */ }
+      document.documentElement.dataset.panel = shut ? 'closed' : 'open';
       // A picture of the opening view, made by scripts/make-poster.mjs, on screen until the map can take its place.
       // A link to another view has a # in its address, and there is no picture of that.
       if (!location.hash) {
@@ -22,7 +27,8 @@
         // at zoom 0, 512 for the whole earth. The render check fails if the two part ways.
         const X = (lng) => ((lng + 180) / 360) * 512;
         const Y = (lat) => 256 - (Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) * 256;
-        const beside = w > 640 && q.get('embed') !== '1' ? (q.get('lang') === 'he' ? -145 : 145) : 0;
+        // The open panel is on the right in both languages (src/panel.ts, viewPadding).
+        const beside = !shut && q.get('embed') !== '1' ? -145 : 0;
         const [north, south] = [Y(33.35), Y(29.45)];
         const [west, east] = [X(29.5), X(40.6)];
         const fit = Math.min((h - 140) / (south - north), (w - 60 - 2 * Math.abs(beside)) / (X(35.9) - X(34.2)));
@@ -50,7 +56,7 @@
       }
     </script>
 
-    <button id="panel-toggle" type="button" data-i18n-label="panelToggle" aria-expanded="true" aria-controls="panel">☰</button>
+    <button id="panel-toggle" type="button" data-i18n-label="panelToggle" aria-expanded="true" aria-controls="panel"></button>
 
     <aside id="panel">
       <header>
@@ -61,17 +67,19 @@
         <button id="lang" type="button" class="ghost" data-i18n="toggleLang"></button>
       </header>
 
+      <div id="panel-body">
       <div id="search" role="search">
         <input id="search-input" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" data-i18n-placeholder="search" />
         <ul id="search-results" role="listbox" hidden></ul>
       </div>
 
-      <section>
-        <h2 data-i18n="flyTo"></h2>
+      <details data-sec="p" open>
+        <summary><h2 data-i18n="flyTo"></h2></summary>
         <div id="presets" class="chips"></div>
-      </section>
+      </details>
 
-      <section>
+      <details data-sec="d">
+        <summary><h2 data-i18n="display"></h2></summary>
         <label class="row" for="exaggeration">
           <span data-i18n="exaggeration"></span>
           <output id="exaggeration-value"></output>
@@ -91,15 +99,15 @@
         <label class="check"><input id="toggle-facades" type="checkbox" autocomplete="off" checked /> <span data-i18n="facades"></span></label>
         <label class="check"><input id="toggle-labels" type="checkbox" data-layer="labels" autocomplete="off" checked /> <span data-i18n="labels"></span></label>
         <label class="check" id="imagery-row" hidden><input id="toggle-imagery" type="checkbox" data-layer="imagery" autocomplete="off" /> <span data-i18n="imagery"></span></label>
-      </section>
+      </details>
 
-      <section id="overlays-section" hidden>
-        <h2 data-i18n="layers"></h2>
+      <details id="overlays-section" data-sec="l" open hidden>
+        <summary><h2 data-i18n="layers"></h2></summary>
         <div id="overlays"></div>
-      </section>
+      </details>
 
-      <section>
-        <h2 data-i18n="tools"></h2>
+      <details data-sec="t" open>
+        <summary><h2 data-i18n="tools"></h2></summary>
         <div id="tools" class="chips">
           <button type="button" data-tool="measure" data-i18n="toolMeasure"></button>
           <button type="button" data-tool="track" data-i18n="toolTrack"></button>
@@ -108,16 +116,17 @@
           <button type="button" data-tool="share" data-i18n="toolShare"></button>
           <button type="button" data-tool="image" data-i18n="toolImage"></button>
         </div>
-      </section>
+      </details>
 
-      <section id="legend">
-        <h2 data-i18n="legendTitle"></h2>
+      <details id="legend" data-sec="g">
+        <summary><h2 data-i18n="legendTitle"></h2></summary>
         <div id="legend-ramp"></div>
         <div id="legend-ticks"></div>
         <div class="swatch-row"><span id="legend-unknown" class="swatch"></span><span data-i18n="legendUnknown"></span></div>
         <p class="hint" data-i18n="zoomHint"></p>
         <p class="hint" data-i18n="facadeHint"></p>
-      </section>
+      </details>
+      </div>
     </aside>
 
     <div id="readout" dir="ltr"></div>

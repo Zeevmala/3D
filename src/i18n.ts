@@ -4,6 +4,7 @@ const STRINGS = {
   title: { he: 'ישראל בתלת־ממד', en: 'Israel in 3D' },
   subtitle: { he: 'הדגמה: תבליט ומבנים', en: 'POC: terrain and buildings' },
   flyTo: { he: 'טיסה אל', en: 'Fly to' },
+  display: { he: 'תצוגה', en: 'Display' },
   country: { he: 'כל הארץ', en: 'Whole country' },
   exaggeration: { he: 'הגזמת גובה', en: 'Vertical exaggeration' },
   buildings: { he: 'מבנים', en: 'Buildings' },
@@ -36,7 +37,7 @@ const STRINGS = {
   toolImage: { he: 'שמירת תמונה', en: 'Save image' },
   fullMap: { he: 'למפה המלאה ↗', en: 'Open the full map ↗' },
   toggleLang: { he: 'English', en: 'עברית' },
-  panelToggle: { he: 'הצגת לוח הבקרה', en: 'Toggle control panel' },
+  panelToggle: { he: 'הצגה או הסתרה של לוח הבקרה', en: 'Show or hide the control panel' },
   metres: { he: 'מ׳', en: 'm' },
 } as const;
 
