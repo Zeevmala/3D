@@ -18,6 +18,8 @@ npm run dev        # http://localhost:5173
 npm run build      # typecheck + static build in dist/
 npm test           # unit tests (Node 22.18+)
 npm run budget     # after a build: fails if startup code grows past budget.json
+npm run render-check  # after a build: draws three views in a browser, fails if one is blank or over bench/budget.json
+npm run bench      # measures frame rate, load and memory on this computer, then on a phone (docs/scorecard.md)
 ```
 
 Pushing to `main` deploys to GitHub Pages via `.github/workflows/pages.yml`, which builds the app and
@@ -86,6 +88,7 @@ pipeline/    builds the data, in this order
   08_search_index.py       Hebrew and English place names -> public/search-index.json (committed to main)
   build_data.sh            steps 01 and 03 to 07 in one go, with a report; what the "Build map data" workflow runs
 scripts/     pull-data.mjs for local development
+bench/       the benchmark and the render check; nothing in it is part of the published app
 tests/       npm test (app) and python -m unittest discover -s tests -p "test_*.py" (pipeline)
 ```
 
