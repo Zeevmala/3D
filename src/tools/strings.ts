@@ -73,7 +73,7 @@ const STRINGS = {
   sunUp: { he: 'גובה השמש', en: 'Sun altitude' },
   sunFrom: { he: 'אזימוט', en: 'azimuth' },
   sunDown: { he: 'השמש מתחת לאופק', en: 'The sun is below the horizon' },
-  sunNote: { he: 'כיוון האור על התבליט והמבנים. המפה אינה מטילה צללים.', en: 'Light direction on relief and buildings. The map casts no shadows.' },
+  sunNote: { he: 'מבנים מטילים צל מזום 15 ומעלה. רוב הגבהים הם ברירת מחדל של 9 מ׳, ולכן גם אורך הצל שלהם משוער.', en: 'Buildings cast shadows from zoom 15. Most heights are a 9 m default, so the length of their shadows is a guess too.' },
   // Tour
   tourTitle: { he: 'סיור', en: 'Tour' },
   tourStop: { he: 'עצירה', en: 'Stop' },
