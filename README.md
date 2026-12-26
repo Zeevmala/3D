@@ -70,6 +70,7 @@ else.
 | Concern | Choice | Why |
 |---|---|---|
 | Engine | MapLibre GL JS 6.x | Open source, native terrain + `fill-extrusion`. Enough for 2.5D; see the roadmap for where it stops being enough. |
+| Close-up buildings | three.js in a MapLibre custom layer, from zoom 15 | MapLibre's own extrusions are one flat colour each and cannot cast shadows (checked in 6.22). Loaded on first use. |
 | Terrain | Own Terrarium tiles from the Survey of Israel 5 m contour layer (10 m DEM by omap.org.il) | Current and far more detailed than 30 m SRTM, which is used only outside the survey area. |
 | Buildings, water, land cover, roads, places | Own PMTiles cut from a pinned Overture Maps release | No dependency on someone else's tile hosting; only the attributes the map uses. |
 | Labels | English names only; Rubik via the style's `font-faces` | No glyph server. A feature without an English name is not labelled. |
@@ -172,6 +173,14 @@ below zoom 14; a click runs one query for click-for-info, on visible layers only
 those files than it allows (each is a request before the first frame). Tools load with `import()` so they
 stay outside that budget (`src/tools/`, wired in `src/ui.ts`); the optional layers (`src/overlays.ts`) do the
 same, and each adds its source only when it is first switched on.
+
+**Two drawings of the same buildings.** From zoom 15 the buildings are drawn by `src/closeup/`, a three.js layer in
+MapLibre's own canvas, from the same tiles. The plain extrusions stay in the style at zero opacity: MapLibre skips
+drawing them but still answers which building is under the pointer, and they return at once if the close-up layer
+cannot run. Tiles nearer than 3 km to the camera are drawn in detail from z14, further ones from z13, and tiles that
+leave the view are dropped, all but the last six. Buildings stand on the ground MapLibre draws: it renders its
+terrain heights into a texture for us, and our shader reads it. `src/closeup/attributes.ts` is the only place that
+knows the property names, so measured heights or a `year_built` show as soon as the data carries them.
 
 **The pan limit is also a zoom limit.** MapLibre keeps the viewport inside `maxBounds`, so a tight
 box around a tall, narrow country stops a wide screen from zooming out far enough. That is the

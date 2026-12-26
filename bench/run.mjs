@@ -108,8 +108,11 @@ async function graphicsLoad(browser, server) {
     await window.__bench.live();
     await window.__bench.settle();
     const m = window.__glMeter;
+    // One whole frame: from the end of one to the end of the next.
+    const frame = () => new Promise((done) => { window.map.once('render', done); window.map.triggerRepaint(); });
+    await frame();
     const before = { draws: m.draws, triangles: m.triangles };
-    await window.__bench.picture();
+    await frame();
     return {
       memoryMb: Math.round((m.bufferBytes + m.textureBytes + m.renderbufferBytes) / 1e6),
       buffersMb: Math.round(m.bufferBytes / 1e6), texturesMb: Math.round((m.textureBytes + m.renderbufferBytes) / 1e6),

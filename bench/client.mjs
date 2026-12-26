@@ -16,8 +16,8 @@ async function theMap() {
   while (!window.map?.getCanvas) await nextFrame();
   return window.map;
 }
-/** Everything the current view needs has arrived. `closeup` is the close-up tier's own report, when there is one. */
-const complete = (map) => map.isStyleLoaded() && map.areTilesLoaded() && (window.closeup?.settled?.() ?? true);
+/** Everything the current view needs has arrived, the close-up tier included where the camera is near enough for it. */
+const complete = (map) => map.isStyleLoaded() && map.areTilesLoaded() && (map.getZoom() < 15 || !!window.closeup?.settled());
 
 /**
  * Wait for the first live frame: a drawn frame, on a map that answers to input, with every tile of the view in it.

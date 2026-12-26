@@ -1,10 +1,11 @@
 import type { Map as MlMap, MapGeoJSONFeature, MapMouseEvent, PointLike } from 'maplibre-gl';
 import type { PMTiles } from 'pmtiles';
-import { addBuildingsWhenNeeded } from './buildings';
+import { addBuildingsWhenNeeded, addCloseupWhenNeeded } from './buildings';
 import { COUNTRY_BOUNDS, DEFAULT_EXAGGERATION, PRESETS } from './config';
 import { applyLang, getLang, setLang, t } from './i18n';
 import { LAYERS_UNDER_IMAGERY, OFEK_ENABLED, OFEK_LAYER_ID } from './ofek';
 import { BUILDING_LAYERS, BUILDINGS_3D_MINZOOM, HEIGHT_RAMP, LABEL_LAYERS, QUERYABLE_BUILDING_LAYERS, UNKNOWN_HEIGHT_COLOR } from './style';
+import type { TileLoader } from './tiles';
 import type { ToolContext, ToolModules } from './tools/context';
 
 /**
@@ -91,7 +92,7 @@ function renderLegend(): void {
   $('legend-unknown').style.background = UNKNOWN_HEIGHT_COLOR;
 }
 
-export function initUi(map: MlMap, base: PMTiles): void {
+export function initUi(map: MlMap, base: PMTiles, loader: TileLoader): void {
   applyLang();
   renderLegend();
   renderPresets(map);
@@ -184,6 +185,7 @@ export function initUi(map: MlMap, base: PMTiles): void {
   };
   buildingsBox.addEventListener('change', applyBuildingVisibility);
   addBuildingsWhenNeeded(map, applyBuildingVisibility);
+  addCloseupWhenNeeded(map, loader);
 
   if (OFEK_ENABLED) {
     $('imagery-row').hidden = false;

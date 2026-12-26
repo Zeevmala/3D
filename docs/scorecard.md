@@ -75,3 +75,15 @@ a real card; the speed is about a hundred times lower and says nothing about a p
 
 It also runs the check with the data withheld and fails if the check does *not* fail. It never judges a frame rate or a
 load time.
+
+## Progress
+
+Each pull request adds a column. Same commands, same machine without a graphics card, so only numbers that carry over are here.
+
+| City view | Before (`35a80e6`) | Close-up tier |
+|---|---|---|
+| Close-up detail loaded around the camera | 0 km² | 34.4 km² in 8 tiles |
+| Downloaded before the first live frame | 1.45 MB, 30 requests | 1.68 MB, 36 requests |
+| Graphics memory asked for, 1280 x 720 | 191 MB | 209 MB |
+| Draw calls, triangles per frame | 28 and 350,000 | 54 and 337,000 |
+| Startup code (`npm run budget`) | 465.9 KB | 466.0 KB |
