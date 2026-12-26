@@ -37,6 +37,10 @@ held when this file was started, each with where it is stated.
 - 2026-12-26: The side panel is docked to the right in both languages, by the owner's instruction, and it
   folds as a whole and section by section. Nothing around the map may stand under it; `npm run layout-check`
   holds that in CI. (README, "The panel is on the right in both languages, and it folds")
+- 2026-12-26: Buildings and relief are lit from different sides on purpose. Every building tier takes `DEFAULT_LIGHT`, a
+  September afternoon in the south-west; the relief stays lit from the north-west, also while the sun slider is on. A
+  north-west light on buildings would put every wall seen in a north-facing view in shade. (README, "Shadows are
+  pictures taken from the sun")
 
 ## Open
 

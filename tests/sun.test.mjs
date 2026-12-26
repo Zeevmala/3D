@@ -1,7 +1,12 @@
 // Run with `npm test`. Sun positions are checked against the astral library (Python), which was run once to make this table.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dateToLocalTime, localTimeToDate, sunLighting, sunPosition } from '../src/tools/sun.ts';
+import './helpers/page.mjs';
+import { dateToLocalTime, dimRelief, localTimeToDate, readLighting, sunLighting, sunPosition } from '../src/tools/sun.ts';
+
+globalThis.document ??= {};
+globalThis.document.baseURI ??= 'https://example.org/3D/';
+const { DEFAULT_LIGHT } = await import('../src/style.ts');
 
 // instant (UTC), longitude, latitude, azimuth, altitude without refraction
 const REFERENCE = [
@@ -47,13 +52,25 @@ test('text that is not a time is refused', () => {
 
 test('lighting follows the sun by day and only dims at night', () => {
   const noon = sunLighting({ azimuth: 175.924, altitude: 81.333 });
-  assert.equal(noon.hillshadeDirection, 176);
   assert.deepEqual(noon.lightPosition, [1.5, 175.9, 8.7]);
   assert.equal(noon.lightIntensity, 0.5);
   const night = sunLighting({ azimuth: 285.34, altitude: -66.5 });
   assert.ok(night.lightIntensity < noon.lightIntensity);
-  assert.ok(night.hillshadeExaggeration < noon.hillshadeExaggeration);
+  assert.equal(noon.reliefStrength, 1);
+  assert.ok(night.reliefStrength < noon.reliefStrength);
   // The light never comes from below the ground.
   assert.ok(night.lightPosition[2] <= 90 && night.lightPosition[2] >= 0);
-  assert.equal(sunLighting({ azimuth: 359.7, altitude: 10 }).hillshadeDirection, 0);
+});
+
+test('dimming the relief scales a plain strength, and every value of a zoom ramp but none of its zooms', () => {
+  assert.equal(dimRelief(0.5, 0.5), 0.25);
+  assert.deepEqual(dimRelief(['interpolate', ['linear'], ['zoom'], 5, 0.5, 14, 0.25], 0.5), ['interpolate', ['linear'], ['zoom'], 5, 0.25, 14, 0.125]);
+});
+
+test('with no sun time set, every building is lit by one real afternoon sun, whichever tier draws it', () => {
+  const { azimuth, altitude } = readLighting(DEFAULT_LIGHT.position, DEFAULT_LIGHT.intensity);
+  for (const [name, lng, lat] of [['Tel Aviv', 34.79, 32.07], ['Hermon', 35.77, 33.33], ['Eilat', 34.94, 29.55]]) {
+    const sun = sunPosition(new Date('2026-09-22T12:30:00Z'), lng, lat);
+    assert.ok(Math.abs(sun.azimuth - azimuth) < 2.5 && Math.abs(sun.altitude - altitude) < 2.5, name);
+  }
 });
