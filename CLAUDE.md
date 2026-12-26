@@ -29,6 +29,20 @@ before saying that anything passes.
 A passing gate shows that the logic, the types, the build and the startup budget hold. It does not show that
 the map draws. Say what you saw drawn and where you saw it. If nothing drew it, say that.
 
+## The stop hook
+
+`.claude/settings.json` runs `.claude/hooks/gate-on-stop.mjs` each time a session is about to end its turn.
+When the branch changes app files, the hook runs the app part of the gate (`npm test`, `npm run build`,
+`npm run budget`) and sends the session back to work if one fails. A branch that changes only text,
+`pipeline/`, `workers/`, CI or the scaffold skips it, and a change set that already passed is not run again.
+
+- It needs `node_modules`. Run `npm ci` once.
+- It does not run the pipeline part. After a change under `pipeline/`, run `bash .factory/check.sh pipeline`.
+- If the gate fails again with nothing changed, or a fourth time in one turn, the session may stop and the
+  owner is shown a warning. Say what fails and why.
+- It starts `node` with no shell and runs the npm scripts itself, so it does not need bash. The gate script
+  still does.
+
 ## How a change ships
 
 - Work on a branch and open a pull request. The owner merges.
@@ -46,6 +60,7 @@ the map draws. Say what you saw drawn and where you saw it. If nothing drew it, 
 - `workers/ofek-proxy/`: the optional imagery proxy.
 - `docs/brain/DECISIONS.md`: decisions in force and questions still open.
 - `.factory/review-checklist.md`: what a review blocks on.
+- `.claude/`: the stop hook and its settings.
 
 Read these README sections before a change that touches them: "Things that are not obvious", "Known limits"
 and "Data and licences".

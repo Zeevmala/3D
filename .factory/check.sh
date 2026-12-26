@@ -33,6 +33,8 @@ part_build()    { need_node_modules; npm run build; }   # tsc, then vite build i
 part_budget()   { need_node_modules; npm run budget; }  # reads dist/, so it follows build
 part_pipeline() { "$(python_bin)" -m unittest discover -s tests -p "test_*.py" -v; }
 
+# The stop hook (.claude/hooks/gate-on-stop.mjs) runs test, build and budget without bash.
+# Keep its APP_PARTS in step with those three parts.
 parts=()
 for arg in "${@:-all}"; do
   case "$arg" in
