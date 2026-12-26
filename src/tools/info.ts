@@ -4,7 +4,7 @@
  * One feature query per click, limited to layers that exist and are switched on, in a box a few pixels
  * around the click (a finger is not a pixel). Nothing is fetched: the answer is in the tiles already drawn.
  */
-import { Popup, type MapGeoJSONFeature, type MapMouseEvent } from 'maplibre-gl';
+import { Popup, type Map as MlMap, type MapGeoJSONFeature, type MapMouseEvent } from 'maplibre-gl';
 import { DEFAULT_BUILDING_HEIGHT_M, DEFAULT_EXAGGERATION, METRES_PER_FLOOR } from '../config';
 import { getLang } from '../i18n';
 import { BUILDINGS_3D_MINZOOM, QUERYABLE_BUILDING_LAYERS } from '../style';
@@ -32,9 +32,27 @@ function buildingSection(feature: MapGeoJSONFeature): Node[] {
   return [el('h3', { textContent: facts.name || tt('building'), dir: 'auto' }), definition(pairs)];
 }
 
+/** Gap left between a popup and the panel, CSS pixels. */
+const PANEL_GAP_PX = 12;
+
+/**
+ * The panel floats over the right side of the map, above everything the map draws. A popup that opens under it
+ * is brought out by sliding the map to the left; the click stays under the popup's tip.
+ */
+function clearOfPanel(map: MlMap, shown: Popup): void {
+  const panel = document.querySelector('#panel')?.getBoundingClientRect();
+  const box = shown.getElement?.()?.getBoundingClientRect();
+  // A collapsed panel has no box.
+  if (!panel?.width || !box) return;
+  const under = box.right + PANEL_GAP_PX - panel.left;
+  if (under > 0 && box.bottom > panel.top && box.top < panel.bottom) map.panBy([under, 0], { duration: 300 });
+}
+
 /** Show what is at a click. Called by the page for every map click that no tool has taken. */
 export function showInfo(ctx: ToolContext, e: MapMouseEvent): void {
   const { map } = ctx;
+  // On a phone the open panel covers the map; the answer is shown on the map, so the panel folds first.
+  ctx.showMap();
   const visible = (id: string): boolean => !!map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== 'none';
 
   // Buildings: the exact pixel. A box would also catch the tower next door, which stands in front in a tilted view.
@@ -72,4 +90,5 @@ export function showInfo(ctx: ToolContext, e: MapMouseEvent): void {
 
   popup?.remove();
   popup = new Popup({ maxWidth: '280px' }).setLngLat(e.lngLat).setDOMContent(content).addTo(map);
+  clearOfPanel(map, popup);
 }

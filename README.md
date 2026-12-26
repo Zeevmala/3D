@@ -214,6 +214,18 @@ over it with one projective transform; the render check fails if the two differ.
 box around a tall, narrow country stops a wide screen from zooming out far enough. That is the
 reason the wide surround exists.
 
+**The panel is on the right in both languages, and it folds.** `#panel` is pinned with physical `right`, so
+the text direction turns its contents and not its side; the zoom buttons stand top left. Its button
+(`#panel-toggle`) collapses it to that button alone, and every section is a `<details>` under its heading.
+Whether the panel is open is written on `<html data-panel>` by the script in `index.html` before the panel
+is on screen: collapsed on a phone, otherwise as the visitor left it (`src/panel.ts` keeps the panel's
+state and the open sections in `localStorage`). Nothing around the map may end up under the panel: its
+height stops short of the credits (`--below`), cards, the readout and the street sign centre on the part
+of the map it leaves free (`--ps`), an info popup that opens under it slides the map clear
+(`src/tools/info.ts`), and on a phone the panel folds when a tool or a popup opens. The opening view pads
+the right side in the map (`viewPadding`) and in the picture shown first (`index.html`) alike.
+`npm run layout-check` measures all of it in a browser, in both languages at three widths, and CI runs it.
+
 ## Known limits (read before trusting the picture)
 
 - **Most building heights are a placeholder.** 37,299 of 3,253,443 footprints (1.1%) carry a

@@ -2,9 +2,10 @@
 #tool-card {
   position: fixed;
   inset-block-end: 64px;
-  left: 50%;
+  /* Centred on the part of the map the open panel leaves free (--ps, style.css). */
+  left: calc(50% - var(--ps) / 2);
   transform: translateX(-50%);
-  width: min(360px, calc(100vw - 24px));
+  width: min(360px, calc(100vw - 24px - var(--ps)));
   max-height: min(60dvh, 420px);
   overflow-y: auto;
   padding: 10px 14px 12px;
@@ -47,7 +48,7 @@
 #search-results li.search-message { cursor: default; color: var(--ink-soft); background: none; }
 #search-results small { color: var(--ink-soft); white-space: nowrap; }
 
-.tool-toast { position: fixed; inset-block-start: 14px; left: 50%; transform: translateX(-50%); padding: 7px 14px; background: var(--paper); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 4px 16px rgba(42, 38, 34, 0.18); font-size: 0.84rem; z-index: 5; }
+.tool-toast { position: fixed; inset-block-start: 14px; left: calc(50% - var(--ps) / 2); transform: translateX(-50%); padding: 7px 14px; background: var(--paper); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 4px 16px rgba(42, 38, 34, 0.18); font-size: 0.84rem; z-index: 5; }
 
 .info-popup h3 { margin: 0 0 4px; font-size: 0.95rem; font-weight: 600; }
 .info-popup h4 { margin: 8px 0 2px; font-size: 0.8rem; font-weight: 600; color: var(--ink-soft); }
@@ -55,6 +56,10 @@
 .info-popup dt { color: var(--ink-soft); }
 .info-popup dd { margin: 0; }
 .info-popup ul { margin: 6px 0 0; padding: 6px 0 0; list-style: none; border-block-start: 1px solid var(--line); }
+
+/* The card stands where the street sign does, so while a card is open the sign moves to the top of the map. */
+/* Narrower there, to stay between the zoom buttons on the left and the panel's button on the right. */
+body:has(#tool-card) #street-sign { inset-block: 12px auto; max-width: calc(100vw - 120px - var(--ps)); }
 
 @media (max-width: 640px) {
   #tool-card { inset-block-end: 40px; max-height: 46dvh; }
