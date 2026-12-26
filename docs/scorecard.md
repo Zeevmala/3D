@@ -14,8 +14,9 @@ address to open on a phone on the same Wi-Fi and waits for the phone's numbers. 
 
 ## Where the numbers come from
 
-- **Scene**: a teardown on 23 December 2026, read from the scene's own files and credits. Nothing in this column has been
-  re-measured. **(rough)** marks figures from one short sample on one laptop with integrated Intel graphics: good for
+- **Scene**: a teardown on 23 December 2026, read from the scene's own files and credits. **(measured)** marks what was
+  measured from outside on 26 December 2026, on the machine described under Today, in one run of four minutes at the
+  scene's own opening view. **(rough)** marks figures from one short sample on one laptop with integrated Intel graphics: good for
   "about 15", not for "15.3".
 - **Today**: commit `35a80e6`, measured 24 December 2026 with `bench/run.mjs` in Chromium, 1280 x 720 at one pixel per
   CSS pixel, on a simulated line of 50 Mbit/s with 40 ms added to every answer. That machine has **no graphics card**. Counts, bytes and
@@ -29,9 +30,9 @@ address to open on a phone on the same Wi-Fi and waits for the phone's numbers. 
 |---|---|---|---|---|---|
 | Area available at close-up detail | 3.1 km² | 0 km²: plain blocks everywhere | every tile with footprints, 47,530 km² | sum of the z14 tiles in `buildings.pmtiles` | data |
 | Close-up detail loaded around the camera | 3.1 km², all of it, always | 0 km² | at least 3.1 km², dropped when left | `closeup.stats()` at the city view | Device, software |
-| Buildings in view with a height that is not the default | all (claimed: measured height on each) | 13.9% of 3,817 | 95% in Tel Aviv | rendered features at the city view that carry a height or floor count | data; **waits on the decision on the city's terms**. No code can move it |
-| Pixels drawn per screen pixel | not measured | 1.0 | 1.0 at rest on High | canvas buffer over canvas size x device pixel ratio | Device |
-| Edge smoothing, samples per pixel | not measured | 0: jagged building edges | 4 on High | `gl.getParameter(gl.SAMPLES)` | Device, software |
+| Buildings in view with a height that is not the default | all (claimed: measured height on each) | 13.9% of 3,817 | 95% in Tel Aviv | rendered features at the city view that carry a height or floor count | data. 76.9% of 3,824 since the `data` branch took in the city's heights on 26 December 2026. No code can move it |
+| Pixels drawn per screen pixel | 1.0 (measured) | 1.0 | 1.0 at rest on High | canvas buffer over canvas size x device pixel ratio | Device |
+| Edge smoothing, samples per pixel | 0 on its canvas; it may smooth in its own shaders (measured) | 0: jagged building edges | 4 on High | `gl.getParameter(gl.SAMPLES)` | Device, software |
 | Ground surface | 0.5 m grid | about 16 m (terrain z12, from 5 m contours) | no target: needs a finer elevation source | tile zoom and size | data |
 
 ## Rendering
@@ -41,12 +42,12 @@ address to open on a phone on the same Wi-Fi and waits for the phone's numbers. 
 | Frame rate, first flight | about 15 a second (rough; not this path) | device run needed | 30 on the same laptop, 30 on a phone | frames over elapsed time on the fixed 20 s path, so stalls count | Device |
 | Time spent in frames over 50 ms | "with stalls" (rough) | device run needed | 5% laptop, 10% phone | share of elapsed time, not of frames | Device |
 | Time to first live frame, city view | 15 to 20 s (rough) | device run needed | 4 s laptop, 8 s phone | first drawn frame with every tile of the view in it, clock from navigation | Device |
-| Downloaded before it, city view | 4.98 MB | 1.45 MB | 3 MB | bytes the server sent, compressed | CI |
-| Requests before it, city view | 77 | 30 | 45 | requests the server answered | CI |
+| Downloaded before it, city view | 4.98 MB; it goes on to 13.6 MB just after and 22.9 MB within four minutes, untouched (measured) | 1.45 MB | 3 MB | bytes the server sent, compressed | CI |
+| Requests before it, city view | 77; 206 within four minutes (measured) | 30 | 45 | requests the server answered | CI |
 | Downloaded before it, home view | no such view | 4.53 MB in 43 requests | no worse | as above | CI (at 960 x 540: 3.25 MB, 27) |
-| Script memory after two flights | 892 MB (rough) | device run needed (29 MB after eight stops of the path in a software-drawn run) | 250 MB | `performance.memory` after a collection | Device, software |
-| Graphics memory asked for | not measured | 191 MB (estimate) | 450 MB | sizes of every buffer and texture allocated | CI |
-| Draw calls, triangles per frame, city view | not measured | 28 and 350,000 | 250 and 3 million | wrapped WebGL calls | software |
+| Script memory after two flights | 892 MB (rough); 850 MB after a collection, no flight (measured) | device run needed (29 MB after eight stops of the path in a software-drawn run) | 250 MB | `performance.memory` after a collection | Device, software |
+| Graphics memory asked for | about 1.1 GB (measured) | 191 MB (estimate) | 450 MB | sizes of every buffer and texture allocated | CI |
+| Draw calls, triangles per frame, city view | 213 to 270 and 1.7 to 2.4 million, redrawn without pause (measured) | 28 and 350,000 | 250 and 3 million | wrapped WebGL calls | software |
 | Cast shadows by sun time | cascades | none | cascades, any date and hour | still picture | review |
 | Facades | textures from photographs | flat colour | drawn, chosen by building attributes | still picture | review |
 
