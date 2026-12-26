@@ -116,8 +116,8 @@ export class CloseupLayer implements CustomLayerInterface {
       uGround: { value: null }, uGroundBox: { value: new Vector4() }, uGroundDefault: { value: 0 },
       uRamp: { value: options.ramp.map(([h, c]) => new Vector4(h, ...linear(c))) }, uUnknown: { value: new Vector3(...linear(options.unknownColour)) },
       uEye: { value: new Vector3() }, uSun: { value: new Vector3(0, 0, 1) }, uSunColour: { value: new Vector3() },
-      uSkyColour: { value: new Vector3() }, uBounce: { value: new Vector3() }, uSky: { value: new Vector3(...linear('#8fc2ee')) }, uStreet: { value: new Vector3() },
-      uHaze: { value: new Vector3(...linear('#efeae0')) }, uHazeRange: { value: new Vector2() },
+      uSkyColour: { value: new Vector3() }, uBounce: { value: new Vector3() }, uSky: { value: new Vector3(...linear('#a9d0ec')) }, uStreet: { value: new Vector3() },
+      uHaze: { value: new Vector3(...linear('#f2f0ea')) }, uHazeRange: { value: new Vector2() },
       uPlaster: { value: PLASTER.map((c) => new Vector3(...linear(c))) }, uFacades: { value: 1 }, uArt: { value: null }, uNight: { value: 0 },
       uShadow: { value: null }, uShadowMatrix: { value: Array.from({ length: SHADOWS.count }, () => new Matrix4()) },
       uShadowTexel: { value: new Array(SHADOWS.count).fill(1) }, uShadowOn: { value: 0 }, uShadowFar: { value: SHADOWS.far },
@@ -363,7 +363,7 @@ export class CloseupLayer implements CustomLayerInterface {
     this.uniforms.uNight.value = smooth(0.25, 0.9, 1 - daylight);
     // MapLibre drew the ground fully lit, so shade is the share of that light that came from the sun.
     const direct = this.uniforms.uSunColour.value.y * Math.sin(h);
-    this.uniforms.uShade.value = Math.min(0.62, direct / (direct + this.uniforms.uSkyColour.value.y));
+    this.uniforms.uShade.value = Math.min(0.5, direct / (direct + this.uniforms.uSkyColour.value.y));
     // Glass shows its surroundings. Streets and roofs together throw back about this much of the light they get.
     const { uSunColour, uSkyColour, uStreet } = this.uniforms as Record<string, IUniform<Vector3>>;
     uStreet.value.copy(uSunColour.value).multiplyScalar(Math.max(0, Math.sin(h))).add(uSkyColour.value).multiply(CITY_ALBEDO);

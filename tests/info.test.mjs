@@ -14,6 +14,8 @@ test('each kind of feature gets its line', () => {
   assert.deepEqual(describeFeature('label-city', { name: 'Haifa' }), { label: 'place', value: 'Haifa' });
   assert.deepEqual(describeFeature('bike-tracks', {}), { label: 'bikeTrack', value: '' });
   assert.equal(describeFeature('label-town', {}), null);
+  for (const id of ['label-city-mid', 'label-city-small', 'label-village']) assert.deepEqual(describeFeature(id, { name: 'Ashdod' }), { label: 'place', value: 'Ashdod' });
+  assert.deepEqual(describeFeature('rivers', { subtype: 'river' }), { label: 'waterway', value: 'river' });
   assert.equal(describeFeature('land-cover', {}), null);
   assert.equal(describeFeature('hillshade', {}), null);
   // Every layer the tool queries is one it can describe.

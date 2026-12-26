@@ -100,7 +100,7 @@ const DRAW: Record<number, (p: Painter) => void> = {
     });
   },
   [FACADE.curtain]: (p) => p.each((i, j) => {
-    p.box(i, j, 0, 0, 1, 1, (i * 5 + j * 3) % 7 < 2 ? '#4b7089' : '#41637c', 1);
+    p.box(i, j, 0, 0, 1, 1, (i * 5 + j * 3) % 7 < 2 ? '#587083' : '#4c6476', 1);
     p.box(i, j, 0, 0, 1, 0.2, '#34495a', 0.7);
     for (let k = 0; k < 2; k++) p.box(i, j, k / 2, 0, 0.022, 1, '#b4bdc2');
     p.box(i, j, 0, 0.2, 1, 0.018, '#a5afb5');

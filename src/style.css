@@ -27,7 +27,7 @@
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
-#map { position: fixed; inset: 0; background: #e4dcc6; }
+#map { position: fixed; inset: 0; background: #f2f0ea; }
 
 /* index.html lays it over the view the map will open with. */
 #poster {

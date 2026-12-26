@@ -75,7 +75,7 @@ else.
 | Close-up buildings | three.js in a MapLibre custom layer, from zoom 15 | MapLibre's own extrusions are one flat colour each and cannot cast shadows (checked in 6.22). Loaded on first use. |
 | Terrain | Own Terrarium tiles from the Survey of Israel 5 m contour layer (10 m DEM by omap.org.il) | Current and far more detailed than 30 m SRTM, which is used only outside the survey area. |
 | Buildings, water, land cover, roads, places | Own PMTiles cut from a pinned Overture Maps release | No dependency on someone else's tile hosting; only the attributes the map uses. |
-| Labels | English from the base tiles; in the Hebrew interface, Hebrew from `public/search-index.json`. Rubik via the style's `font-faces` | No glyph server. The tiles carry English names only. A place with no Hebrew name keeps its English one. |
+| Labels | English from the base tiles; in the Hebrew interface, Hebrew from `public/search-index.json`. Four seas and lakes are named in `src/style.ts`. Rubik via the style's `font-faces` | No glyph server. The tiles carry English names only. A place with no Hebrew name keeps its English one. |
 | Build/hosting | Vite + TypeScript, GitHub Pages; data on an orphan `data` branch | Keeps ~350 MB of binaries out of `main`'s history. |
 
 ```
@@ -143,6 +143,24 @@ own maximum zoom, and the style reads it through three sources with declared max
 (`src/style.ts`): one file and one header request, with each layer overzoomed as if it had its own archive.
 At low zoom the three sources ask for the same tile, and `src/tiles.ts` makes that a single download.
 Buildings stay in their own archive because it is added only on demand.
+
+**The colours each say one thing.** Land is paper by the sea and ochre in the hills; the rose is ground below sea
+level. Green is only ever land cover, never height. Land, water, roads and ink come from the Cartowolf light map. The
+relief is lit by three low lamps at once (MapLibre's `multidirectional` hillshade), the strongest from the north-west.
+City ground darkens towards zoom 15 so that sunlit buildings stand out from it. After changing the look of the
+opening view, run `npm run poster`.
+
+**A fill layer also fills lines.** The water tiles hold the centre-lines of rivers and canals beside the lakes, and
+MapLibre closes an open line into a shape when a `fill` layer reads it. Without the polygon filter on the `water`
+layer the Nile Delta floods and the Yarkon becomes a lake.
+
+**Names are ranked by population, not by the word in the data.** OpenStreetMap calls Ashdod a town. English names
+use the population in the tiles. The Hebrew ones come from the search index, which carries only an order, so
+`src/style.ts` cuts its tiers by position in that file; a test fails if a rebuilt index moves them.
+
+**The sea is patched outside the tiles.** The water tiles stop at 29.5 E and 35.8 N, but a wide window sees further.
+`public/sea-beyond.json` (`scripts/build-sea.py`) fills the gap, coarsely, below zoom 9. Widening the ocean in the
+pipeline would replace it.
 
 **Two resolutions of terrain.** Zoom 9-12 tiles cover Israel and its close surroundings; zoom 5-8
 tiles cover a much wider box so a landscape screen can show the whole country without the relief
@@ -321,5 +339,6 @@ in that folder, and put `VITE_OFEK_TILE_URL=http://localhost:8787` in `.env.loca
 - Search index (`public/search-index.json`): place names from the divisions theme of the same Overture release (© OpenStreetMap contributors, ODbL, among its sources). The file names its source in its `attribution` field.
 - Street names (`public/streets-tlv.json`): the transportation theme of the same Overture release (© OpenStreetMap contributors, ODbL). The file names its source in its `attribution` field.
 - Optional layers, present only if their pipeline step was run: marked trails from OpenStreetMap through the Overpass API (ODbL); forest reserves and drainage sub-basins from the Ministry of Agriculture's open GIS, which the ministry lists on data.gov.il under that site's open licence (credit required; the listing was read from a third party's notes and should be confirmed before publishing).
+- Sea beyond the tiles (`public/sea-beyond.json`): the base theme of the same Overture release (© OpenStreetMap contributors, ODbL).
 - Font: Rubik, SIL Open Font License (`public/fonts/OFL.txt`).
 - Code: MIT.
