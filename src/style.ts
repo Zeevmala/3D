@@ -47,11 +47,11 @@ export const UNKNOWN_HEIGHT_COLOR = '#d8d5cd';
 /** The map's own lighting. The sun slider (tools/sun-tool.ts) changes these three and puts them back. */
 export const DEFAULT_LIGHT: LightSpecification = { anchor: 'map', position: [1.3, 315, 45], intensity: 0.45 };
 /**
- * Relief drawn as if lit by three lamps at once: a strong one from the north-west, as mapmakers have it, and two weak
- * ones that keep slopes facing away from it readable. Low lamps (30 degrees) leave flat ground untouched.
+ * Degrees clockwise from north: relief is lit from the north-west, as mapmakers have it, or valleys look like ridges.
+ * One lamp. Three at once (`multidirectional`) looked softer and made every redraw of the ground a third slower.
  */
-export const HILLSHADE_DIRECTION = [315, 270, 0];
-export const HILLSHADE_EXAGGERATION: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 5, 0.5, 8, 0.48, 10, 0.42, 12, 0.34, 14, 0.26, 16, 0.18];
+export const HILLSHADE_DIRECTION = 315;
+export const HILLSHADE_EXAGGERATION: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 5, 0.5, 10, 0.48, 14, 0.44, 16, 0.25];
 export const DEFAULT_SKY = {
   'sky-color': '#a9d0ec',
   'horizon-color': '#f7f3ec',
@@ -300,7 +300,8 @@ export function buildStyle(lang: Lang = 'en'): StyleSpecification {
             'interpolate',
             ['linear'],
             ['elevation'],
-            -430, '#e8c9b6',
+            -430, '#dcb29c',
+            -370, '#e8c9b6',
             -250, '#edd5c5',
             -50, '#f1e5da',
             20, PAPER,
@@ -330,12 +331,11 @@ export function buildStyle(lang: Lang = 'en'): StyleSpecification {
         type: 'hillshade',
         source: 'dem-shade',
         paint: {
-          'hillshade-method': 'multidirectional',
           'hillshade-exaggeration': HILLSHADE_EXAGGERATION,
           'hillshade-illumination-direction': HILLSHADE_DIRECTION,
-          'hillshade-illumination-altitude': [30, 30, 30],
-          'hillshade-shadow-color': ['rgba(77,66,80,0.54)', 'rgba(95,86,106,0.34)', 'rgba(95,86,106,0.34)'],
-          'hillshade-highlight-color': ['rgba(255,246,224,0.8)', 'rgba(255,255,255,0.4)', 'rgba(255,255,255,0.4)'],
+          'hillshade-shadow-color': 'rgba(77,66,80,0.78)',
+          'hillshade-highlight-color': 'rgba(255,250,236,0.9)',
+          'hillshade-accent-color': 'rgba(77,66,80,0.6)',
           'hillshade-illumination-anchor': 'map',
         },
       },

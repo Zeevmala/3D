@@ -146,7 +146,7 @@ Buildings stay in their own archive because it is added only on demand.
 
 **The colours each say one thing.** Land is paper by the sea and ochre in the hills; the rose is ground below sea
 level. Green is only ever land cover, never height. Land, water, roads and ink come from the Cartowolf light map. The
-relief is lit by three low lamps at once (MapLibre's `multidirectional` hillshade), the strongest from the north-west.
+relief is lit by one lamp from the north-west, with violet-grey shadows.
 City ground darkens towards zoom 15 so that sunlit buildings stand out from it. After changing the look of the
 opening view, run `npm run poster`.
 
