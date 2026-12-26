@@ -11,7 +11,7 @@ import { FACADE, FACADE_LAYERS, PATTERN } from './facades';
 export const ART_SIZE = 512;
 const CELL = ART_SIZE / PATTERN;
 
-const GLASS = '#33424e';
+const GLASS = '#4c5f6d';
 const FRAME = '#e9e9e4';
 
 class Painter {
@@ -34,7 +34,7 @@ class Painter {
     this.box(i, j, x - 0.03, y - 0.03, w + 0.06, h + 0.06, FRAME);
     this.box(i, j, x, y, w, h, GLASS, 1);
     for (let k = 1; k < panes; k++) this.box(i, j, x + (w * k) / panes - 0.008, y, 0.016, h, FRAME);
-    this.box(i, j, x, y + h - 0.05, w, 0.05, '#1c252c', 0.6);
+    this.box(i, j, x, y + h - 0.05, w, 0.05, '#2f3c46', 0.6);
     this.box(i, j, x - 0.05, y - 0.06, w + 0.1, 0.03, '#ffffff');
     this.box(i, j, x - 0.05, y - 0.09, w + 0.1, 0.03, '#b9b6ae');
   }
@@ -100,14 +100,14 @@ const DRAW: Record<number, (p: Painter) => void> = {
     });
   },
   [FACADE.curtain]: (p) => p.each((i, j) => {
-    p.box(i, j, 0, 0, 1, 1, (i * 5 + j * 3) % 7 < 2 ? '#40576a' : '#364a5b', 1);
-    p.box(i, j, 0, 0, 1, 0.2, '#28343e', 0.7);
-    for (let k = 0; k < 2; k++) p.box(i, j, k / 2, 0, 0.022, 1, '#9aa3a8');
-    p.box(i, j, 0, 0.2, 1, 0.018, '#8a949a');
+    p.box(i, j, 0, 0, 1, 1, (i * 5 + j * 3) % 7 < 2 ? '#4b7089' : '#41637c', 1);
+    p.box(i, j, 0, 0, 1, 0.2, '#34495a', 0.7);
+    for (let k = 0; k < 2; k++) p.box(i, j, k / 2, 0, 0.022, 1, '#b4bdc2');
+    p.box(i, j, 0, 0.2, 1, 0.018, '#a5afb5');
   }),
   [FACADE.ribbon]: (p) => p.each((i, j) => {
     p.box(i, j, 0, 0.36, 1, 0.46, GLASS, 1);
-    p.box(i, j, 0, 0.77, 1, 0.05, '#1c252c', 0.6);
+    p.box(i, j, 0, 0.77, 1, 0.05, '#2f3c46', 0.6);
     for (let k = 0; k < 2; k++) p.box(i, j, k / 2, 0.36, 0.025, 0.46, '#b7bcbd');
     p.box(i, j, 0, 0.33, 1, 0.03, '#ffffff');
     p.box(i, j, 0, 0.3, 1, 0.03, '#b9b6ae');

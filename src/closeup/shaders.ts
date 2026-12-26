@@ -54,7 +54,7 @@ uniform vec3 uPlaster[PLASTERS];
 uniform float uFacades; // 1: plaster and drawn facades, 0: the legend's height colours
 /** style: the four bytes described in mesh.ts. Grey means "height unknown" either way. */
 vec3 buildingColour(float top, vec4 style) {
-  if (style.x < 128.0) return uUnknown;
+  if (style.x < 128.0) return uUnknown * (uFacades > 0.5 ? 0.8 : 1.0); // among white walls the grey must be a clear one
   if (uFacades > 0.5) return uPlaster[int(style.x) - 128] * (0.94 + 0.12 * fract(style.z * 0.137));
   vec3 c = uRamp[0].yzw;
   for (int i = 1; i < RAMP_STOPS; i++) c = mix(c, uRamp[i].yzw, clamp((top - uRamp[i - 1].x) / (uRamp[i].x - uRamp[i - 1].x), 0.0, 1.0));
@@ -121,6 +121,8 @@ void main() {
   float thickness = top - aSpan.x * 0.1;
   vWorld = vec3(toWorld(aPos), groundAt(toWorld(aCentre)) + top - min(uParapet, thickness * 0.2));
   vColour = buildingColour(top, aStyle);
+  // Roofs are whitewashed whatever the walls are; those of unknown height stay grey.
+  if (uFacades > 0.5 && aStyle.x >= 128.0) vColour = mix(vColour, vec3(0.82, 0.815, 0.80), 0.7);
 ${PLACE}
 }
 `;
@@ -168,6 +170,8 @@ uniform vec3 uSun;       // direction towards the sun
 uniform vec3 uSunColour;
 uniform vec3 uSkyColour;
 uniform vec3 uBounce;
+uniform vec3 uSky;       // the sky as the map draws it: what a mirror pointed upwards shows
+uniform vec3 uStreet;    // the lit city as seen from above: what a mirror pointed downwards shows
 uniform vec3 uHaze;
 uniform vec2 uHazeRange; // metres where haze starts and where it hides everything
 out vec4 outColour;
@@ -176,10 +180,12 @@ vec3 lit(vec3 colour, vec3 normal, float sunlit) {
   vec3 ambient = mix(uBounce, uSkyColour, normal.z * 0.5 + 0.5);
   return colour * (ambient + uSunColour * max(dot(normal, uSun), 0.0) * sunlit);
 }
+/** Up to 0.6 light stays as it is; brighter light is squeezed towards 1 and never reaches it, so white walls in full sun keep their shape. */
+vec3 shoulder(vec3 c) { return mix(c, 1.0 - 0.4 * exp((0.6 - c) / 0.4), step(0.6, c)); }
 /** Adds haze by distance and turns linear light into the screen's sRGB values. */
 vec4 finish(vec3 light, vec3 world) {
   float haze = smoothstep(uHazeRange.x, uHazeRange.y, distance(world, uEye));
-  vec3 c = mix(light, uHaze, haze);
+  vec3 c = mix(shoulder(light), uHaze, haze);
   return vec4(mix(c * 12.92, 1.055 * pow(max(c, 0.0031308), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)), 1.0);
 }
 `;
@@ -210,7 +216,7 @@ void main() {
   vec3 n = inner ? -vNormal : vNormal;
   float up = vWall.y * vFloors.y;
   // Less sky reaches the foot of a wall than its top.
-  float open = mix(0.62, 1.0, smoothstep(-1.0, 9.0, up));
+  float open = mix(0.7, 1.0, smoothstep(-1.0, 9.0, up));
   float sun = sunReaching(vWorld, n);
 
   // The derivatives are taken before any branch: inside one a pixel may have no neighbour to compare with.
@@ -236,10 +242,20 @@ void main() {
   vec3 light = lit(mix(wall, art.rgb, glass) * open, n, sun);
 
   if (glass > 0.0) {
-    // Glass mirrors more the flatter it is seen (Fresnel). What it mirrors is sky above and dim street below.
-    float mirror = 0.06 + 0.7 * pow(1.0 - max(dot(view, n), 0.0), 4.0);
+    // Glass mirrors more the flatter it is seen (Fresnel, in Schlick's short form). Seen straight on, a double-glazed
+    // window returns about a tenth of the light and the coated glass of an office tower about a third.
+    float straight = vStyle.y == CURTAIN_LAYER ? 0.34 : 0.1;
+    float mirror = straight + (0.95 - straight) * pow(1.0 - max(dot(view, n), 0.0), 5.0);
+    // An upright mirror keeps a ray's slope. Looked at from the air it therefore shows the city below, not the sky.
     vec3 bounced = reflect(-view, n);
-    vec3 seen = mix(uBounce, mix(uHaze, uSkyColour * 1.6, clamp(bounced.z * 1.5, 0.0, 1.0)), smoothstep(-0.1, 0.1, bounced.z));
+    vec3 above = mix(uHaze, uSky, 0.35 + 0.65 * smoothstep(0.0, 0.45, bounced.z));
+    float far = max(up, 1.0) / max(-bounced.z, 0.001); // metres until that ray meets the ground
+    vec3 below = mix(uStreet, uHaze, smoothstep(uHazeRange.x, uHazeRange.y, far));
+    // Roofs of every height stand along the horizon, so city gives way to sky little by little and not at a line.
+    vec3 seen = mix(below, above, smoothstep(-0.3, 0.2, bounced.z));
+    // No two panes hang quite alike, so each shows a lighter or a darker piece of its surroundings.
+    float pane = hash(vec3(floor(vWall.x * 2.0), floor(vWall.y), vStyle.z));
+    seen *= 1.0 + (pane - 0.5) * 0.36 * (1.0 - smoothstep(0.15, 0.6, pixel));
     float glint = pow(max(dot(bounced, uSun), 0.0), 350.0) * sun;
     light = mix(light, seen + uSunColour * glint * 6.0, mirror * glass);
     light += uSunColour * glint * 2.0 * glass;
@@ -263,8 +279,7 @@ flat in vec3 vColour;
 void main() {
   const vec3 n = vec3(0.0, 0.0, 1.0);
   vec3 art = texture(uArt, vec3(vRoof / 13.0, ROOF_LAYER)).rgb;
-  // Roofs are whitewashed whatever the walls are.
-  vec3 colour = uFacades < 0.5 ? vColour : mix(vColour, vec3(0.68, 0.67, 0.64), 0.6) * art;
+  vec3 colour = uFacades < 0.5 ? vColour : vColour * art;
   outColour = finish(lit(colour, n, sunReaching(vWorld, n)), vWorld);
 }
 `;

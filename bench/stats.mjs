@@ -60,6 +60,20 @@ export function changedShare(a, b) {
   return round(changed / (a.length / 4), 3);
 }
 
+/**
+ * How light the buildings are: `a` is the picture with them, `b` the same without. Of the pixels that differ (walls,
+ * roofs and cast shadows), the middle brightness, 0 to 255, and the share that is nearly black.
+ */
+export function buildingTone(a, b) {
+  const light = [];
+  for (let i = 0; i < a.length; i += 4) {
+    if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 24) light.push(0.2126 * a[i] + 0.7152 * a[i + 1] + 0.0722 * a[i + 2]);
+  }
+  if (!light.length) return {};
+  light.sort((x, y) => x - y);
+  return { buildingLight: Math.round(light[light.length >> 1]), nearBlackShare: round(light.filter((v) => v < 64).length / light.length, 3) };
+}
+
 /** Every limit in `limits` that `values` breaks, as sentences. A value that is missing counts as broken. */
 export function breaches(values, limits) {
   const out = [];
