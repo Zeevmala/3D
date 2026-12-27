@@ -53,6 +53,7 @@ are kept in the query, and the address bar is rewritten as they change:
 &sun=2026-06-21T14:30           the sun slider's date and time, Israel wall time
 &embed=1                        hide the panels, for an iframe; the map then zooms on Ctrl + scroll or two fingers
 &lang=he                        Hebrew interface and place labels
+&ui=0                           the map alone, with a handle that brings the interface back
 &quality=high                   auto, high, low or off; read from a link, never written by the app
 #14.6/32.0745/34.7895/-25/62    zoom/lat/lng/bearing/pitch
 ```
@@ -216,10 +217,14 @@ over it with one projective transform; the render check fails if the two differ.
 box around a tall, narrow country stops a wide screen from zooming out far enough. That is the
 reason the wide surround exists.
 
+**The interface can be hidden whole.** `H` or the crossed eye under the zoom buttons sets the class `bare` on `<html>`
+(`src/interface.ts`); the credits stay, as the data's licences ask. `?` lists the keys, and Esc stops any camera flight.
+Keys are read by their place on the keyboard as well as by letter, because `H` types another letter in a Hebrew layout.
+
 **The pointer is an open cross.** `src/pointer.css` draws it: open at rest, a red centre while a tool takes clicks,
 a ring over a building. A map held by hand shows the closed hand. `ui.ts` writes only the state, on
 `#map[data-pointer]`. Touch screens and high-contrast settings keep the system's own. It loads after the first frame
-with the 2D / 3D button (`src/pointer.ts`), so the browser's pointer shows until then.
+with the 2D / 3D button (`src/pointer.ts`, started by `src/interface.ts`), so the browser's pointer shows until then.
 
 **The panel is on the right in both languages, and it folds.** `#panel` is pinned with physical `right`, so
 the text direction turns its contents and not its side; the zoom buttons stand top left. Its button
