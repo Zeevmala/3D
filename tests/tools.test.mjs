@@ -19,7 +19,7 @@ const modules = {
 };
 const { closeCard } = await import('../src/tools/card.ts');
 const { distance, formatDistance } = await import('../src/tools/geodesy.ts');
-const { DEFAULT_LIGHT, HILLSHADE_DIRECTION } = await import('../src/style.ts');
+const { CLOSEUP_MINZOOM, DEFAULT_LIGHT, HILLSHADE_EXAGGERATION } = await import('../src/style.ts');
 const { PRESETS } = await import('../src/config.ts');
 
 const card = () => document.querySelector('#tool-card');
@@ -109,7 +109,7 @@ test('track import: a dropped file is drawn, framed and handed to the profile ca
   closeCard();
 });
 
-test('sun: the slider turns the hillshade and the building light, and Default light puts them back', async () => {
+test('sun: the slider turns the building light, leaves the relief\'s lamp alone, and Default light puts all back', async () => {
   resetPage();
   const map = new FakeMap();
   const ctx = makeContext(map, modules);
@@ -119,11 +119,16 @@ test('sun: the slider turns the hillshade and the building light, and Default li
   const position = sun.setSunTime(ctx, '2026-06-21T12:40');
   assert.ok(Math.abs(position.altitude - 81.3) < 0.2);
   assert.equal(sun.getSunTime(), '2026-06-21T12:40');
-  const direction = map.called('setPaintProperty').find((c) => c[2] === 'hillshade-illumination-direction');
-  assert.deepEqual(direction.slice(1), ['hillshade', 'hillshade-illumination-direction', 176]);
+  // Relief lit from the south reads inside out: valleys look like ridges. The sun here is in the south at every noon.
+  const relief = () => map.called('setPaintProperty').filter((c) => c[1] === 'hillshade');
+  assert.deepEqual(relief().map((c) => c[2]), ['hillshade-exaggeration']);
+  assert.deepEqual(relief().at(-1)[3], HILLSHADE_EXAGGERATION, 'by day the relief is the map\'s own');
   const light = map.called('setLight').at(-1)[1];
   assert.equal(light.anchor, 'map');
   assert.ok(light.position[2] < 10, 'the light is nearly straight above');
+
+  sun.setSunTime(ctx, '2026-06-21T23:00');
+  assert.notDeepEqual(relief().at(-1)[3], HILLSHADE_EXAGGERATION, 'at night it is fainter');
 
   sun.open(ctx);
   assert.ok(text(card()).includes('Sun altitude') || text(card()).includes('below the horizon'));
@@ -131,7 +136,8 @@ test('sun: the slider turns the hillshade and the building light, and Default li
   button('Default light').click();
   assert.equal(sun.getSunTime(), null);
   assert.deepEqual(map.called('setLight').at(-1)[1], DEFAULT_LIGHT);
-  assert.equal(map.called('setPaintProperty').filter((c) => c[2] === 'hillshade-illumination-direction').at(-1)[3], HILLSHADE_DIRECTION);
+  assert.deepEqual(relief().at(-1)[3], HILLSHADE_EXAGGERATION);
+  assert.ok(relief().every((c) => c[2] === 'hillshade-exaggeration'), 'nothing ever turned the lamp');
   // Text that is not a time changes nothing but the reset.
   assert.equal(sun.setSunTime(ctx, 'tomorrow'), null);
   closeCard();
@@ -206,6 +212,10 @@ test('share: the address follows the toggles, and a shared address sets them', a
   assert.ok(card().querySelector('input').value.endsWith('?layers=buildings,bike#15/32.1/34.9/10/50'));
   closeCard();
   assert.equal((map.handlers.get('moveend') ?? []).length, 0);
+});
+
+test('presets: the cities open where the close-up buildings are drawn', () => {
+  for (const id of ['tlv', 'jlm', 'haifa']) assert.ok(PRESETS.find((p) => p.id === id).zoom >= CLOSEUP_MINZOOM, id);
 });
 
 test('tour: flies the presets in order, waits for each to arrive, and gives way when the visitor takes the map', async () => {

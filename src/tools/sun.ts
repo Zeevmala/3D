@@ -1,8 +1,9 @@
 /**
  * Where the sun stands for a place and a moment, and what that means for the map's lighting.
  *
- * The sun slider turns the hillshade's light and the light on the 3D buildings to the sun's direction. From zoom 15
- * the close-up buildings (closeup/) read the same light and cast shadows from it.
+ * The sun slider turns the light on the 3D buildings to the sun's direction, and from zoom 15 the close-up buildings
+ * (closeup/) read the same light and cast shadows from it. The relief keeps its own lamp in the north-west: shading
+ * lit from the south, where the sun here stands at noon, reads inside out.
  */
 const RAD = Math.PI / 180;
 const mod = (value: number, by: number): number => ((value % by) + by) % by;
@@ -102,13 +103,11 @@ export function dateToLocalTime(date: Date, timeZone = ISRAEL_TIME_ZONE): string
 }
 
 export interface SunLighting {
-  /** `hillshade-illumination-direction`, degrees clockwise from north (the hillshade anchor is the map). */
-  hillshadeDirection: number;
   /** MapLibre `light.position`: distance, azimuth clockwise from north, angle from straight above. */
   lightPosition: [number, number, number];
   lightIntensity: number;
-  /** Strength of the hillshade, lower in twilight and at night. */
-  hillshadeExaggeration: number;
+  /** Share of the relief's own strength that is left: 1 by day, less in twilight and at night. */
+  reliefStrength: number;
 }
 
 const NIGHT_INTENSITY = 0.12;
@@ -148,9 +147,14 @@ export function sunLighting(sun: SunPosition): SunLighting {
   // 1 in daylight, falling to 0 through civil twilight (sun 6 degrees below the horizon).
   const daylight = Math.min(1, Math.max(0, (sun.altitude + 6) / 6));
   return {
-    hillshadeDirection: Math.round(mod(sun.azimuth, 360)) % 360,
     lightPosition: [1.5, Math.round(mod(sun.azimuth, 360) * 10) / 10, Math.round((90 - altitude) * 10) / 10],
     lightIntensity: Math.round((NIGHT_INTENSITY + DAY_INTENSITY * daylight) * 100) / 100,
-    hillshadeExaggeration: Math.round((0.15 + 0.35 * daylight) * 100) / 100,
+    reliefStrength: Math.round((0.3 + 0.7 * daylight) * 100) / 100,
   };
+}
+
+/** A hillshade strength times `share`. The strength is a number, or `['interpolate', curve, ['zoom'], z, value, ...]`. */
+export function dimRelief<T>(strength: T, share: number): T {
+  if (Array.isArray(strength)) return strength.map((v, i) => (i >= 4 && i % 2 === 0 ? v * share : v)) as T;
+  return ((strength as number) * share) as T;
 }

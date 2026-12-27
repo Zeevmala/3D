@@ -1,12 +1,13 @@
 /**
- * Sun slider: pick a date and an hour, and the hillshade, the sky and the light on the buildings turn to where the
- * sun stands then. From zoom 15 the buildings cast their shadows at that hour (closeup/), which reads the map's light.
+ * Sun slider: pick a date and an hour, and the sky and the light on the buildings turn to where the sun stands then.
+ * The relief keeps its lamp (sun.ts says why) and only grows fainter after sunset. From zoom 15 the buildings cast
+ * their shadows at that hour (closeup/), which reads the map's light.
  */
-import { DEFAULT_LIGHT, DEFAULT_SKY, HILLSHADE_DIRECTION, HILLSHADE_EXAGGERATION } from '../style';
+import { DEFAULT_LIGHT, DEFAULT_SKY, HILLSHADE_EXAGGERATION } from '../style';
 import { el, openCard } from './card';
 import type { ToolContext } from './context';
 import { tt } from './strings';
-import { dateToLocalTime, localTimeToDate, sunLighting, sunPosition, sunSky } from './sun';
+import { dateToLocalTime, dimRelief, localTimeToDate, sunLighting, sunPosition, sunSky } from './sun';
 
 /** The sun time in force, `YYYY-MM-DDTHH:MM` Israel wall time, or null while the default light is on. */
 let current: string | null = null;
@@ -26,7 +27,6 @@ export function setSunTime(ctx: ToolContext, text: string | null): { azimuth: nu
   const date = text === null ? null : localTimeToDate(text);
   if (!date) {
     current = null;
-    map.setPaintProperty('hillshade', 'hillshade-illumination-direction', HILLSHADE_DIRECTION);
     map.setPaintProperty('hillshade', 'hillshade-exaggeration', HILLSHADE_EXAGGERATION);
     map.setLight(DEFAULT_LIGHT);
     map.setSky(DEFAULT_SKY);
@@ -36,8 +36,7 @@ export function setSunTime(ctx: ToolContext, text: string | null): { azimuth: nu
   const centre = map.getCenter();
   const sun = sunPosition(date, centre.lng, centre.lat);
   const lighting = sunLighting(sun);
-  map.setPaintProperty('hillshade', 'hillshade-illumination-direction', lighting.hillshadeDirection);
-  map.setPaintProperty('hillshade', 'hillshade-exaggeration', lighting.hillshadeExaggeration);
+  map.setPaintProperty('hillshade', 'hillshade-exaggeration', dimRelief(HILLSHADE_EXAGGERATION, lighting.reliefStrength));
   map.setLight({ anchor: 'map', position: lighting.lightPosition, intensity: lighting.lightIntensity });
   const { sky, horizon, fog } = sunSky(sun);
   map.setSky({ ...DEFAULT_SKY, 'sky-color': sky, 'horizon-color': horizon, 'fog-color': fog });
