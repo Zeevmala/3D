@@ -83,18 +83,20 @@ load time.
 
 Each pull request adds a column. Same commands, same machine without a graphics card, so only numbers that carry over are here.
 
-| City view | Before (`35a80e6`) | Close-up tier | Sun and shadows | Drawn facades | Sign, labels, picture, quality | Opening view | Colour and glass |
-|---|---|---|---|---|---|---|---|
-| Close-up detail loaded around the camera | 0 km² | 34.4 km² in 8 tiles | 34.4 km² | 34.4 km² | 34.4 km² | the same | the same |
-| Downloaded before the first live frame | 1.45 MB, 30 requests | 1.68 MB, 36 requests | 1.68 MB, 37 requests | 1.69 MB, 37 requests | 1.82 MB, 40 requests | 1.83 MB, 40 requests | the same |
-| Graphics memory asked for, 1280 x 720 | 191 MB | 209 MB | 275 MB | 290 MB | 290 MB, and about 29 MB of edge samples the count does not see | the same | the same |
-| Draw calls, triangles per frame, camera still | 28 and 350,000 | 54 and 337,000 | 55 and 466,000 | 55 and 466,000 | 55 and 466,000 | the same | the same |
-| Draw calls, triangles per frame, camera moving | not measured | not measured | about 255 and 1.45 million | about 255 and 1.45 million | about 255 and 1.45 million on High | the same | the same |
-| Startup code (`npm run budget`) | 465.9 KB | 466.0 KB | 466.0 KB | 466.3 KB | 468.0 KB | 468.8 KB | 468.9 KB |
-| Edge samples per pixel, screen of one pixel per CSS pixel | 0 | 0 | 0 | 0 | 4 | the same | the same |
-| Stops of the path that name a street | 0 of 21 | 0 | 0 | 0 | 18 of 21 (the rest are over the Azrieli block, far from any) | the same | the same |
-| Labels in the Hebrew interface | English | English | English | English | Hebrew | the same | the same |
-| Controls under 24 px | 1 | 1 | 1 | 1 | 0 | the same | the same |
-| Downloaded before the first live frame, home view | 4.53 MB, 43 requests | | | | 4.61 MB, 44 requests (the opening picture is 79 KB) | 3.88 MB, 34 requests | the same |
-| Opening view shows the whole country, 1280 x 720 | no: cut off in the south | no | no | no | no | yes | the same |
-| Middle brightness of the buildings, and their nearly black share | | | | | | 144, 1.3% | 174, 0% |
+| City view | Before (`35a80e6`) | Close-up tier | Sun and shadows | Drawn facades | Sign, labels, picture, quality | Opening view | Colour and glass | Cartography |
+|---|---|---|---|---|---|---|---|---|
+| Close-up detail loaded around the camera | 0 km² | 34.4 km² in 8 tiles | 34.4 km² | 34.4 km² | 34.4 km² | the same | the same | the same |
+| Downloaded before the first live frame | 1.45 MB, 30 requests | 1.68 MB, 36 requests | 1.68 MB, 37 requests | 1.69 MB, 37 requests | 1.82 MB, 40 requests | 1.83 MB, 40 requests | the same | 1.90 MB, 41 requests in the render check |
+| Graphics memory asked for, 1280 x 720 | 191 MB | 209 MB | 275 MB | 290 MB | 290 MB, and about 29 MB of edge samples the count does not see | the same | the same | 265 MB in the render check |
+| Draw calls, triangles per frame, camera still | 28 and 350,000 | 54 and 337,000 | 55 and 466,000 | 55 and 466,000 | 55 and 466,000 | the same | the same | not re-measured |
+| Draw calls, triangles per frame, camera moving | not measured | not measured | about 255 and 1.45 million | about 255 and 1.45 million | about 255 and 1.45 million on High | the same | the same | not re-measured |
+| Startup code (`npm run budget`) | 465.9 KB | 466.0 KB | 466.0 KB | 466.3 KB | 468.0 KB | 468.8 KB | 468.9 KB | 471.0 KB |
+| Edge samples per pixel, screen of one pixel per CSS pixel | 0 | 0 | 0 | 0 | 4 | the same | the same | the same |
+| Stops of the path that name a street | 0 of 21 | 0 | 0 | 0 | 18 of 21 (the rest are over the Azrieli block, far from any) | the same | the same | the same |
+| Labels in the Hebrew interface | English | English | English | English | Hebrew | the same | the same | the same |
+| Controls under 24 px | 1 | 1 | 1 | 1 | 0 | the same | the same | the same |
+| Downloaded before the first live frame, home view | 4.53 MB, 43 requests | | | | 4.61 MB, 44 requests (the opening picture is 79 KB) | 3.88 MB, 34 requests | the same | 2.79 MB, 27 requests in the render check |
+| Opening view shows the whole country, 1280 x 720 | no: cut off in the south | no | no | no | no | yes | the same | the same |
+| Middle brightness of the buildings, and their nearly black share | | | | | | 144, 1.3% | 174, 0% | 175, 0% |
+| River and canal centre-lines filled as lakes | yes | yes | yes | yes | yes | yes | yes | none |
+| Cities over 100,000 that OpenStreetMap calls towns, drawn as cities | no | no | no | no | no | no | no | yes |

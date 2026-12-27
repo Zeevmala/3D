@@ -21,7 +21,7 @@ requireBuild();
 const browser = await launch({ software: true });
 
 async function check(name, view) {
-  // A server for each view, so the views can load at the same time and still be counted apart.
+  // A server for each view, so that their requests are counted apart.
   const server = await startServer({ ...paths, refuse: selfTest ? (path) => path.startsWith('/data/') : undefined });
   const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
   const errors = [];
@@ -64,7 +64,10 @@ async function check(name, view) {
   return { name, liveMs, values, problems };
 }
 
-const results = await Promise.all(Object.entries(VIEWS).map(([name, view]) => check(name, view)));
+// One view after another. Side by side they share one processor, and on a slow runner the last to finish ran out of
+// its 90 seconds while the others were still drawing.
+const results = [];
+for (const [name, view] of Object.entries(VIEWS)) results.push(await check(name, view));
 await browser.close();
 for (const r of results) {
   console.log(`${r.problems.length ? 'FAIL' : 'ok  '} ${r.name}: ${JSON.stringify(r.values)} (${r.liveMs} ms on the processor)`);

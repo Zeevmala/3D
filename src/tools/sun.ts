@@ -128,7 +128,7 @@ export function sunSky(sun: SunPosition): { sky: string; horizon: string; fog: s
     [-4, '#2b3a66', '#8a6a78', '#4a4a62'],
     [1, '#6f8fc0', '#f0a878', '#c9a08c'],
     [12, '#86b4e4', '#f3dcc0', '#eadccb'],
-    [30, '#8fc2ee', '#f1ede4', '#efeae0'],
+    [30, '#a9d0ec', '#f7f3ec', '#f2f0ea'],
   ];
   const i = Math.min(stops.length - 2, Math.max(0, stops.findIndex((s) => sun.altitude < s[0]) - 1));
   const [a, b] = sun.altitude >= stops[stops.length - 1][0] ? [stops[stops.length - 1], stops[stops.length - 1]] : [stops[i], stops[i + 1]];

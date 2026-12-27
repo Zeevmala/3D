@@ -14,7 +14,7 @@ const { drawingFor, QUALITIES, smoothEdges, STEPS } = await import('../src/quali
 const { readSettings } = await import('../src/settings.ts');
 const { Governor } = await import('../src/closeup/governor.ts');
 const { Streets } = await import('../src/streets.ts');
-const { buildStyle } = await import('../src/style.ts');
+const { LABEL_LAYERS, buildStyle } = await import('../src/style.ts');
 const { STREET_BOUNDS } = await import('../src/config.ts');
 const { placesToGeoJson } = await import('../src/places-he.ts');
 const { prepareIndex } = await import('../src/tools/search-core.ts');
@@ -72,8 +72,8 @@ test('street sign: known places, the edge of the data, and calm at a junction', 
 });
 
 test('Hebrew interface: every place label reads the Hebrew name, English stays as it was', () => {
-  const labels = (lang) => buildStyle(lang).layers.filter((l) => l.type === 'symbol');
-  assert.equal(labels('he').length, 3);
+  const labels = (lang) => buildStyle(lang).layers.filter((l) => l.type === 'symbol' && l.id !== 'label-water');
+  assert.deepEqual(labels('he').map((l) => l.id).sort(), LABEL_LAYERS.filter((id) => id !== 'label-water').sort());
   for (const l of labels('he')) assert.deepEqual([l.layout['text-field'], l.source], [['get', 'name_he'], 'places-he']);
   for (const l of labels('en')) assert.deepEqual([l.layout['text-field'], l.source], [['get', 'name'], 'base12']);
   const { features } = placesToGeoJson(prepareIndex(JSON.parse(read('../public/search-index.json'))).places);
