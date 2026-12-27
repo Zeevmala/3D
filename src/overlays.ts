@@ -98,7 +98,7 @@ export const OVERLAYS: Overlay[] = [
     minzoom: 8,
     maxzoom: 12,
     attribution: MOAG,
-    below: ['water'],
+    below: ['waterways'],
     layers: [
       { id: 'forest-reserves', type: 'fill', source: sourceId('forest'), 'source-layer': 'forest_reserves', paint: { 'fill-color': '#1b5e20', 'fill-opacity': 0.26 } },
       { id: 'forest-reserves-edge', type: 'line', source: sourceId('forest'), 'source-layer': 'forest_reserves', paint: { 'line-color': '#1b5e20', 'line-opacity': 0.7, 'line-width': 0.8 } },
@@ -111,7 +111,7 @@ export const OVERLAYS: Overlay[] = [
     minzoom: 8,
     maxzoom: 12,
     attribution: MOAG,
-    below: ['roads-minor'],
+    below: ['roads-minor-casing'],
     layers: [
       // Drawn with no fill, but present: a click inside a basin, not only on its outline, can then name it (tools/info.ts).
       { id: 'sub-basins-area', type: 'fill', source: sourceId('basins'), 'source-layer': 'sub_basins', paint: { 'fill-color': '#1565c0', 'fill-opacity': 0 } },

@@ -92,7 +92,7 @@ test('the sun can be read back from the light it was written to', () => {
 });
 
 test('the sky is the map\'s own by day and dark at night, with valid colours all the way', () => {
-  assert.deepEqual(sunSky({ azimuth: 180, altitude: 60 }), { sky: '#8fc2ee', horizon: '#f1ede4', fog: '#efeae0' });
+  assert.deepEqual(sunSky({ azimuth: 180, altitude: 60 }), { sky: '#a9d0ec', horizon: '#f7f3ec', fog: '#f2f0ea' });
   assert.equal(sunSky({ azimuth: 0, altitude: -40 }).sky, '#0b1022');
   for (let altitude = -30; altitude <= 90; altitude += 0.7) for (const c of Object.values(sunSky({ azimuth: 0, altitude }))) assert.match(c, /^#[0-9a-f]{6}$/);
 });

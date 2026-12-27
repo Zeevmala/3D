@@ -22,15 +22,18 @@ const words = (value: unknown): string => text(value).replace(/_/g, ' ');
 
 /** The map's layers that click-for-info reads, topmost first. Building layers are handled apart: they get the full card. */
 export const INFO_LAYERS = [
-  'label-city', 'label-town', 'label-hood',
+  'label-city', 'label-city-mid', 'label-city-small', 'label-town', 'label-village', 'label-hood',
   'trails', 'bike-tracks', 'roads-major', 'roads-minor', 'rail',
-  'sub-basins-area', 'forest-reserves', 'waterways', 'water', 'land-cover',
+  'sub-basins-area', 'forest-reserves', 'rivers', 'waterways', 'water', 'land-cover',
 ];
 
 /** One line for a feature of one of INFO_LAYERS, or null when there is nothing worth saying. */
 export function describeFeature(layerId: string, props: Props): InfoLine | null {
   switch (layerId) {
     case 'label-city':
+    case 'label-city-mid':
+    case 'label-city-small':
+    case 'label-village':
     case 'label-town':
     case 'label-hood':
       return text(props.name) ? { label: 'place', value: text(props.name) } : null;
@@ -47,6 +50,7 @@ export function describeFeature(layerId: string, props: Props): InfoLine | null 
       return { label: 'subBasin', value: [text(props.stream), text(props.basin)].filter(Boolean).join(', ') };
     case 'forest-reserves':
       return { label: 'forestReserve', value: [text(props.name), text(props.number)].filter(Boolean).join(', ') };
+    case 'rivers':
     case 'waterways':
       return { label: 'waterway', value: words(props.subtype), ...(props.intermittent === true ? { note: 'seasonal' as const } : {}) };
     case 'water':

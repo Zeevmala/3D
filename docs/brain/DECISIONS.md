@@ -34,6 +34,11 @@ held when this file was started, each with where it is stated.
 - 2026-12-24: GlobalBuildingAtlas is a baseline to score against only. It is never merged into the published
   building table, because its licence is non-commercial. (README, Roadmap item 3)
 - 2026-12-24: The gate is `.factory/check.sh`, and CI runs it. (CLAUDE.md)
+- 2026-12-26: The map is drawn in the Cartowolf light colours, with an ochre and rose relief of its own. Green means
+  plants only, never height. (README, "Things that are not obvious")
+- 2026-12-26: `public/sea-beyond.json` is a third small file cut from Overture that is kept in `main`, beside the two
+  name files. It is a stopgap until the pipeline cuts the ocean wider, and goes then. (README, "Things that are not
+  obvious")
 - 2026-12-26: The side panel is docked to the right in both languages, by the owner's instruction, and it
   folds as a whole and section by section. Nothing around the map may stand under it; `npm run layout-check`
   holds that in CI. (README, "The panel is on the right in both languages, and it folds")
