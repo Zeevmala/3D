@@ -41,6 +41,7 @@ them is in the startup budget; only the buttons are.
 | Measure & profile | Click to draw a line: geodesic length; click the first point to close it: area in m², dunam and km²; an elevation profile with lowest, highest, climb and descent. | Length by Vincenty's formula on WGS84, area on the authalic sphere. Heights are read from the terrain tiles themselves (`src/tools/dem.ts`), which come from the browser's cache when the map has drawn them. |
 | Import track | A GPX or GeoJSON file is drawn on the terrain and gets the same length and profile. | Read in the browser. The file is not uploaded anywhere. |
 | Sun | A date and an hour turn the sky and the light on the buildings to the sun's direction. From zoom 15 buildings cast shadows. The relief keeps its lamp in the north-west, because shading lit from the south reads inside out. | NOAA's solar position equations, for the centre of the view, in Israel time. A shadow is as long as its building's height is right, and most heights are the 9 m default. Hills cast none. |
+| Explore | One button or `E`. A left or one-finger drag turns and tilts around a ring on the ground, a right drag slides it, `W A S D` glide it, the wheel zooms to it; on a phone two thumb pads do the same. A click on a building opens its details and flies the ring there. | The map's own camera, see below. |
 | Tour | The camera flies through the preset views; any touch of the map stops it. | `PRESETS` in `src/config.ts`. |
 | Share | A link to the view, a share sheet where the device has one, and an `<iframe>` snippet. | The address itself, see below. |
 | Save image | A PNG of the view with the data credits written into it. | The map's own frame. |
@@ -53,6 +54,7 @@ are kept in the query, and the address bar is rewritten as they change:
 &sun=2026-06-21T14:30           the sun slider's date and time, Israel wall time
 &embed=1                        hide the panels, for an iframe; the map then zooms on Ctrl + scroll or two fingers
 &lang=he                        Hebrew interface and place labels
+&mode=explore                   Explore mode is on
 &ui=0                           the map alone, with a handle that brings the interface back
 &quality=high                   auto, high, low or off; read from a link, never written by the app
 #15.2/32.0745/34.7895/-25/62    zoom/lat/lng/bearing/pitch
@@ -185,6 +187,13 @@ come, rounded to 1 m, and on its next run it writes this into the `description` 
 `terrain/tilejson.json`. Buildings are drawn as height above ground on that surface, so the map
 compares no absolute elevation across the two references today. The step this leaves where the two
 sources meet is under "Known limits".
+
+**Explore mode drives the camera through one endless animation.** A `jumpTo` a frame would fire `moveend` a frame, and
+MapLibre writes the address then. `src/tools/explore.ts` starts one `easeTo` that never finishes and replaces its camera
+on every frame through `setTransformCameraUpdate`, so a glide has one `moveend`, when it stops. The same hook sets the
+height the camera takes for the ground: MapLibre ties it to the terrain, whose steps would shake the view, and here a
+spring follows it, looking ahead by its own lag. The camera's arithmetic is `src/tools/explore-core.ts`, with no map in
+it. MapLibre's own mouse, finger and key handlers are off meanwhile, and the tilt stops at 72 degrees.
 
 **Startup is kept small on purpose.** The buildings archive is added to the map only when the camera
 reaches zoom 12 (`src/buildings.ts`), so the national view doesn't fetch its header. The scale bar is computed

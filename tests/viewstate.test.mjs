@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { embedSnippet, hasViewState, parseViewState, writeViewState } from '../src/tools/viewstate.ts';
 
-const empty = { layers: null, sun: null, year: null, embed: false, bare: false };
+const empty = { layers: null, sun: null, year: null, embed: false, bare: false, explore: false };
 
 test('a plain address carries no view state', () => {
   assert.deepEqual(parseViewState(''), empty);
@@ -14,9 +14,9 @@ test('a plain address carries no view state', () => {
 });
 
 test('a view survives the round trip', () => {
-  const state = { layers: ['buildings', 'bike', 'trails'], sun: '2026-06-21T14:30', year: 2024, embed: true, bare: true };
+  const state = { layers: ['buildings', 'bike', 'trails'], sun: '2026-06-21T14:30', year: 2024, embed: true, bare: true, explore: true };
   const query = writeViewState('?lang=he', state);
-  assert.equal(query, '?lang=he&layers=buildings,trails,bike&sun=2026-06-21T14:30&year=2024&embed=1&ui=0');
+  assert.equal(query, '?lang=he&layers=buildings,trails,bike&sun=2026-06-21T14:30&year=2024&embed=1&mode=explore&ui=0');
   assert.equal(hasViewState(query), true);
   assert.deepEqual(parseViewState(query), { ...state, layers: ['buildings', 'trails', 'bike'] });
 });
@@ -34,7 +34,7 @@ test('writing replaces its own parameters and keeps the others', () => {
 
 test('anything it did not write itself is dropped', () => {
   const state = parseViewState('?layers=bike,<script>,nope,bike&sun=javascript:alert(1)&year=99999&embed=yes');
-  assert.deepEqual(state, { layers: ['bike'], sun: null, year: null, embed: false, bare: false });
+  assert.deepEqual(state, { layers: ['bike'], sun: null, year: null, embed: false, bare: false, explore: false });
   assert.equal(parseViewState('?year=2024.5').year, null);
   assert.equal(parseViewState('?year=').year, null);
   assert.equal(writeViewState('', { ...empty, sun: '"><img>' }), '');

@@ -92,6 +92,7 @@ async function flights(browser, server) {
     out.firstFlight = await page.evaluate(() => window.__bench.fly());
     await page.evaluate(() => window.__bench.settle());
     out.secondFlight = await page.evaluate(() => window.__bench.fly());
+    out.exploreGlide = await page.evaluate(() => window.__bench.glide());
   }
   out.heapMb = await page.evaluate(() => { globalThis.gc?.(); return window.__bench.heapMb(); });
   out.resolution = await page.evaluate(() => window.__bench.resolution());

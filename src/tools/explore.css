@@ -1,0 +1,17 @@
+/* The ring and its plumb line, at the middle of the map: the point the camera turns around. */
+#explore-ring { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
+#explore-ring .halo { fill: none; stroke: rgba(255, 253, 248, 0.9); stroke-width: 5; stroke-linecap: round; }
+#explore-ring .line { fill: none; stroke: #b9564f; stroke-width: 2.4; stroke-linecap: round; }
+#explore-ring .dot { fill: #b9564f; stroke: #fffdf8; stroke-width: 1.5; }
+html.exploring #map .maplibregl-canvas-container { touch-action: none; }
+
+/* Thumb pads, for screens without a mouse. Left moves the ring, right zooms and turns, whatever the language. */
+.explore-pad { position: fixed; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 2; width: 112px; height: 112px; border-radius: 50%; background: rgba(255, 252, 246, 0.55); border: 1.5px solid rgba(42, 38, 34, 0.35); touch-action: none; user-select: none; -webkit-user-select: none; display: none; }
+.explore-pad svg { position: absolute; inset: 0; color: #2a2622; opacity: 0.75; }
+.explore-pad i { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: rgba(185, 86, 79, 0.85); border: 2px solid #fffdf8; }
+#pad-move { left: calc(14px + env(safe-area-inset-left)); }
+#pad-turn { right: calc(14px + env(safe-area-inset-right)); }
+@media (hover: none) and (pointer: coarse) { .explore-pad { display: block; } }
+/* The open panel covers the middle of a phone, and the map alone means alone. */
+.bare :is(#explore-ring, .explore-pad) { display: none; }
+@media (max-width: 640px) { [data-panel='open'] .explore-pad { display: none; } }
