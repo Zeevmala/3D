@@ -45,7 +45,7 @@ export const HEIGHT_RAMP: [number, string][] = [
 export const UNKNOWN_HEIGHT_COLOR = '#d8d5cd';
 
 /** The map's own lighting. The sun slider (tools/sun-tool.ts) changes these three and puts them back. */
-export const DEFAULT_LIGHT: LightSpecification = { anchor: 'map', position: [1.3, 315, 45], intensity: 0.45 };
+export const DEFAULT_LIGHT: LightSpecification = { anchor: 'map', position: [1.3, 241.5, 52.4], intensity: 0.45 };
 /**
  * Degrees clockwise from north: relief is lit from the north-west, as mapmakers have it, or valleys look like ridges.
  * One lamp. Three at once (`multidirectional`) looked softer and made every redraw of the ground a third slower.

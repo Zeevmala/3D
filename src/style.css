@@ -17,9 +17,11 @@
      --below: room kept under the panel for what stands at the bottom of the map: the credits in the corner,
      which take two lines when open on all but the widest windows. */
   --ps: 0px;
+  /* The side of a button on the map. */
+  --key: 36px;
   --below: 58px;
 }
-@media (min-width: 641px) { [data-panel='open']:not(.embed) { --ps: 314px; } }
+@media (min-width: 641px) { [data-panel='open']:not(.embed, .bare) { --ps: 314px; } }
 /* A narrow window wraps the open credits onto three or four lines. */
 @media (max-width: 720px) { :root { --below: 96px; } }
 /* On a phone the panel lies over the map, so it also stops above the street sign. */
@@ -78,8 +80,11 @@ details[open] > summary::after { top: calc(50% - 2px); transform: rotate(225deg)
 details[open] > summary { margin-block-end: 4px; }
 details[open] { padding-block-end: 4px; }
 
-#search { margin-block-start: 12px; }
-#search-input { width: 100%; font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+/* On the map beside the zoom buttons, so it is there with the panel folded. It gives way to the open panel's width. */
+#search { position: fixed; top: 10px; left: calc(20px + var(--key)); width: min(320px, calc(100vw - 84px - var(--key) - var(--ps))); z-index: 2; }
+#search-input { width: 100%; height: calc(4px + var(--key)); font: inherit; padding: 0 14px; border: 1px solid #8b8378; border-radius: 10px; background: #fffdf8; box-shadow: 0 2px 10px rgba(42, 38, 34, 0.18); }
+/* There the open panel lies over the map, and over this. */
+@media (max-width: 640px) { [data-panel='open'] #search { visibility: hidden; } }
 
 button { font: inherit; color: inherit; cursor: pointer; }
 .ghost { background: none; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; font-size: 0.8rem; white-space: nowrap; }
@@ -164,7 +169,14 @@ input[type='range'] { width: 100%; height: 24px; accent-color: var(--accent); ma
 .maplibregl-popup-content { font-family: inherit; border-radius: 10px; padding: 10px 14px; font-size: 0.85rem; }
 /* Embedded in another page (?embed=1): the map, its credits and a way out to the full map. */
 #full-map { position: fixed; top: 10px; right: 10px; z-index: 2; padding: 5px 10px; background: var(--paper); border: 1px solid var(--line); border-radius: 999px; font-size: 0.8rem; color: inherit; text-decoration: none; }
-#full-map[hidden], .embed #panel, .embed #panel-toggle, .embed #readout { display: none; }
+#full-map[hidden], .embed #panel, .embed #panel-toggle, .embed #search, .embed #readout { display: none; }
 
-/* Fingers need more of each heading than a mouse does. */
-@media (pointer: coarse) { summary { line-height: 44px; } }
+#map .maplibregl-ctrl-group button { width: var(--key); height: var(--key); }
+/* The map alone. The credits stay: the data's licences ask for them. */
+.bare :is(#panel, #panel-toggle, #search, #readout, #street-sign, #tool-card, .maplibregl-ctrl-top-left, .maplibregl-ctrl-bottom-left) { display: none; }
+/* Fingers need more than a mouse does. */
+@media (pointer: coarse) {
+  summary { line-height: 44px; }
+  :root { --key: 44px; }
+  .chips button, .ghost, .check { min-height: 44px; min-width: 44px; }
+}

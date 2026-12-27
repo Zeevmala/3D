@@ -23,6 +23,7 @@ async function currentState(ctx: ToolContext): Promise<ViewState> {
     sun: ctx.isLoaded('sun') ? (await ctx.tool('sun')).getSunTime() : inAddress.sun,
     year: inAddress.year,
     embed: inAddress.embed,
+    bare: document.documentElement.classList.contains('bare'),
   };
 }
 

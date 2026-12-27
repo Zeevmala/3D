@@ -15,7 +15,10 @@
     <script>
       // The side panel: collapsed on a phone, otherwise as the visitor left it (src/panel.ts keeps "0..." for collapsed).
       // Decided here, before the panel is on screen, so it never shows and then goes.
-      let shut = innerWidth <= 640;
+      // ?ui=0: a link to the map alone (src/interface.ts).
+      const bare = /[?&]ui=0(&|$)/.test(location.search);
+      document.documentElement.classList.toggle('bare', bare);
+      let shut = bare || innerWidth <= 640;
       try { shut ||= localStorage.getItem('israel-3d-panel')[0] === '0'; } catch { /* nothing kept, or storage is blocked */ }
       document.documentElement.dataset.panel = shut ? 'closed' : 'open';
       // A picture of the opening view, made by scripts/make-poster.mjs, on screen until the map can take its place.
@@ -56,6 +59,11 @@
       }
     </script>
 
+    <div id="search" role="search">
+      <input id="search-input" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" data-i18n-placeholder="search" />
+      <ul id="search-results" role="listbox" hidden></ul>
+    </div>
+
     <button id="panel-toggle" type="button" data-i18n-label="panelToggle" aria-expanded="true" aria-controls="panel"></button>
 
     <aside id="panel">
@@ -66,11 +74,6 @@
       </header>
 
       <div id="panel-body">
-      <div id="search" role="search">
-        <input id="search-input" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" data-i18n-placeholder="search" />
-        <ul id="search-results" role="listbox" hidden></ul>
-      </div>
-
       <details data-sec="p" open>
         <summary><h2 data-i18n="flyTo"></h2></summary>
         <div id="presets" class="chips"></div>

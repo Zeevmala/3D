@@ -21,7 +21,7 @@ export interface ToolContext {
   isLoaded(name: keyof ToolModules): boolean;
   /**
    * Route the map's clicks to a tool (the measure line), or give them back with null. While a tool holds
-   * them, click-for-info and the pointer cursor stand down.
+   * them, click-for-info and the building pointer stand down.
    */
   takeClicks(handler: ((e: MapMouseEvent) => void) | null): void;
   /** Tell the page that something a shared link carries has changed, so the address is rewritten. */

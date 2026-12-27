@@ -14,7 +14,7 @@ import {
   UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import { type Drawing, STEPS } from '../quality';
-import { readLighting, sunPosition } from '../tools/sun';
+import { readLighting } from '../tools/sun';
 import { castsInto, type Cascade, fitCascades } from './cascades';
 import { MetreCamera } from './camera';
 import { coverTiles, DETAIL_ZOOM, tileArea, tileBox, type TileId } from './cover';
@@ -44,8 +44,6 @@ const HAZE = { start: 0.41, end: 0.955 };
 const PARAPET_M = 0.9;
 /** The share of light, red, green and blue, that a pale city returns when seen from above: roofs, walls, asphalt and trees taken together. */
 const CITY_ALBEDO = new Vector3(0.36, 0.37, 0.37);
-/** With no sun time set, shadows are those of this moment: a real afternoon sun, and the same in every session. */
-const RESTING_SUN = new Date('2026-09-22T12:30:00Z');
 /** Three pictures, 2048 x 2048 each at best: about 0.2 to 0.4 m a texel beside a street-level camera, 1 to 3 m at the far end. */
 const SHADOWS = { count: 3, far: 3500 };
 /** Heights that can throw or catch a shadow, metres below and above the ground at the map's centre. */
@@ -341,10 +339,10 @@ export class CloseupLayer implements CustomLayerInterface {
     const light = this.map.getLight();
     const position = light?.position as readonly number[] | undefined;
     const resting = !position || position.every((v, i) => v === this.options.restingLight.position[i]);
-    const centre = this.map.getCenter();
-    const { azimuth, altitude, daylight } = resting
-      ? { ...sunPosition(RESTING_SUN, centre.lng, centre.lat), daylight: 1 }
-      : readLighting(position, Number(light.intensity));
+    // The map's own light has the sun's place (style.ts) but a softer strength, which is not to be read as dusk.
+    const sunNow = readLighting(resting ? this.options.restingLight.position : position, Number(light.intensity));
+    const { azimuth, altitude } = sunNow;
+    const daylight = resting ? 1 : sunNow.daylight;
     const [a, h] = [(azimuth * Math.PI) / 180, (altitude * Math.PI) / 180];
     (this.uniforms.uSun.value as Vector3).set(Math.sin(a) * Math.cos(h), Math.cos(a) * Math.cos(h), Math.sin(h));
     const smooth = (from: number, to: number, v: number): number => {

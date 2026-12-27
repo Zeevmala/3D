@@ -37,10 +37,10 @@ them is in the startup budget; only the buttons are.
 | Tool | What it does | Where the answer comes from |
 |---|---|---|
 | Click-for-info | Click the map: ground elevation, coordinates, the building's height and its source, and the road, stream, land cover or optional-layer feature under the click. | One feature query per click, on layers that are switched on, in a 10 px box. Nothing is fetched. |
-| Search | Place names in Hebrew and English. | `public/search-index.json` (about 80 KB compressed), fetched when the box first gets focus. No geocoder, so no street addresses. |
+| Search | Place names in Hebrew and English, in a box on the map that stays when the panel is folded. | `public/search-index.json` (about 80 KB compressed), fetched when the box first gets focus. No geocoder, so no street addresses. |
 | Measure & profile | Click to draw a line: geodesic length; click the first point to close it: area in m², dunam and km²; an elevation profile with lowest, highest, climb and descent. | Length by Vincenty's formula on WGS84, area on the authalic sphere. Heights are read from the terrain tiles themselves (`src/tools/dem.ts`), which come from the browser's cache when the map has drawn them. |
 | Import track | A GPX or GeoJSON file is drawn on the terrain and gets the same length and profile. | Read in the browser. The file is not uploaded anywhere. |
-| Sun | A date and an hour turn the hillshade, the sky and the light on the buildings to the sun's direction. From zoom 15 buildings cast shadows. | NOAA's solar position equations, for the centre of the view, in Israel time. A shadow is as long as its building's height is right, and most heights are the 9 m default. Hills cast none. |
+| Sun | A date and an hour turn the sky and the light on the buildings to the sun's direction. From zoom 15 buildings cast shadows. The relief keeps its lamp in the north-west, because shading lit from the south reads inside out. | NOAA's solar position equations, for the centre of the view, in Israel time. A shadow is as long as its building's height is right, and most heights are the 9 m default. Hills cast none. |
 | Tour | The camera flies through the preset views; any touch of the map stops it. | `PRESETS` in `src/config.ts`. |
 | Share | A link to the view, a share sheet where the device has one, and an `<iframe>` snippet. | The address itself, see below. |
 | Save image | A PNG of the view with the data credits written into it. | The map's own frame. |
@@ -53,8 +53,9 @@ are kept in the query, and the address bar is rewritten as they change:
 &sun=2026-06-21T14:30           the sun slider's date and time, Israel wall time
 &embed=1                        hide the panels, for an iframe; the map then zooms on Ctrl + scroll or two fingers
 &lang=he                        Hebrew interface and place labels
+&ui=0                           the map alone, with a handle that brings the interface back
 &quality=high                   auto, high, low or off; read from a link, never written by the app
-#14.6/32.0745/34.7895/-25/62    zoom/lat/lng/bearing/pitch
+#15.2/32.0745/34.7895/-25/62    zoom/lat/lng/bearing/pitch
 ```
 
 `year=` is reserved for the aerial photo year and is carried through unchanged; nothing sets it yet.
@@ -207,8 +208,10 @@ knows the property names, so measured heights or a `year_built` show as soon as 
 and draws the buildings' depth as seen from the sun for each, side by side in one texture; walls, roofs and a
 see-through sheet over MapLibre's ground then look up whether something stands nearer to the sun. The map's light is
 the one place the sun is kept: the slider writes it (`src/tools/sun.ts`) and the close-up layer reads it. With no sun
-time set, the light is a mapmaker's one from the north-west for the plain layers, and a fixed September afternoon
-for the close-up buildings, because a shadow thrown south at noon would look wrong to anyone who lives there.
+time set, buildings are lit by a fixed September afternoon (`DEFAULT_LIGHT` in `src/style.ts`), the plain extrusions
+and the close-up ones alike, so no lit wall changes sides at zoom 15. A shadow thrown south at noon would look wrong
+to anyone who lives there. Only the relief is lit from the north-west, by the mapmaker's convention, and it stays so
+when the sun slider moves.
 
 **Facades are drawn, not photographed.** `src/closeup/facade-art.ts` paints eleven patterns with rectangles when the
 close-up layer starts, so nothing is downloaded and there is no licence to track (they are original and CC0).
@@ -233,6 +236,15 @@ over it with one projective transform; the render check fails if the two differ.
 **The pan limit is also a zoom limit.** MapLibre keeps the viewport inside `maxBounds`, so a tight
 box around a tall, narrow country stops a wide screen from zooming out far enough. That is the
 reason the wide surround exists.
+
+**The interface can be hidden whole.** `H` or the crossed eye under the zoom buttons sets the class `bare` on `<html>`
+(`src/interface.ts`); the credits stay, as the data's licences ask. `?` lists the keys, and Esc stops any camera flight.
+Keys are read by their place on the keyboard as well as by letter, because `H` types another letter in a Hebrew layout.
+
+**The pointer is an open cross.** `src/pointer.css` draws it: open at rest, a red centre while a tool takes clicks,
+a ring over a building. A map held by hand shows the closed hand. `ui.ts` writes only the state, on
+`#map[data-pointer]`. Touch screens and high-contrast settings keep the system's own. It loads after the first frame
+with the 2D / 3D button (`src/pointer.ts`, started by `src/interface.ts`), so the browser's pointer shows until then.
 
 **The panel is on the right in both languages, and it folds.** `#panel` is pinned with physical `right`, so
 the text direction turns its contents and not its side; the zoom buttons stand top left. Its button

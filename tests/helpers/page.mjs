@@ -34,7 +34,7 @@ class Emitter {
   }
   dispatchEvent(given) {
     // A real Event (Node has the class) has a read-only target; carry its fields on a plain object instead.
-    const event = given.target === undefined ? given : { type: given.type, bubbles: given.bubbles, key: given.key, target: given.target ?? this, preventDefault() {} };
+    const event = given.target === undefined ? given : { type: given.type, bubbles: given.bubbles, key: given.key, code: given.code, repeat: given.repeat, ctrlKey: given.ctrlKey, shiftKey: given.shiftKey, target: given.target ?? this, preventDefault() {} };
     event.target ??= this;
     for (const l of [...(this.listeners.get(event.type) ?? [])]) {
       if (l.once) this.removeEventListener(event.type, l.fn);
@@ -68,6 +68,13 @@ export class FakeElement extends Emitter {
   }
   get isConnected() {
     return this === document.body || !!this.parent?.isConnected;
+  }
+  get classList() {
+    const names = () => (this.className ?? '').split(/\s+/).filter(Boolean);
+    return {
+      contains: (name) => names().includes(name),
+      toggle: (name, on = !names().includes(name)) => { this.className = [...names().filter((n) => n !== name), ...(on ? [name] : [])].join(' '); return on; },
+    };
   }
   get id() { return this.attributes.id ?? ''; }
   set id(value) { this.attributes.id = value; }
