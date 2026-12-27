@@ -39,7 +39,7 @@ const measure = (page) => page.evaluate(() => {
     panel: box('#panel'), button: box('#panel-toggle'),
     zoom: box('.maplibregl-ctrl-top-left .maplibregl-ctrl, .maplibregl-ctrl-top-right .maplibregl-ctrl'),
     scale: box('.maplibregl-ctrl-scale'), credits: box('.maplibregl-ctrl-attrib'),
-    readout: box('#readout'), sign: box('#street-sign'), card: box('#tool-card'), popup: box('.maplibregl-popup'),
+    search: box('#search-input'), readout: box('#readout'), sign: box('#street-sign'), card: box('#tool-card'), popup: box('.maplibregl-popup'),
     title: box('#panel h1'), subtitle: box('#panel .subtitle'),
   };
 });
@@ -91,7 +91,10 @@ async function check(lang) {
       // The title and the line under it each keep to one line beside the language button and the panel's own button.
       for (const line of ['title', 'subtitle']) if (!open[line] || open[line].b - open[line].t > 26) problems.push(`${at}: the panel's ${line} wraps (${JSON.stringify(open[line])})`);
     }
-    for (const other of ['zoom', 'scale', 'credits', 'readout', 'sign']) apart(open, 'panel', other);
+    for (const other of ['zoom', 'scale', 'credits', 'readout', 'sign', 'search']) apart(open, 'panel', other);
+    for (const other of ['zoom', 'button']) apart(open, 'search', other);
+    // On a phone the open panel covers the search box, which is put away meanwhile.
+    if (!!open.search !== wide) problems.push(`${at}: the search box is ${wide ? 'missing' : 'still there'} with the panel open`);
     apart(open, 'button', 'zoom');
     for (const needed of ['button', 'zoom', 'scale', 'credits', 'sign']) if (!open[needed]) problems.push(`${at}: ${needed} is not on screen`);
 
@@ -105,6 +108,7 @@ async function check(lang) {
     if (wide) apart(tool, 'panel', 'card');
     else if ((await panelIs(page)) !== 'closed') problems.push(`${at}: the panel stayed open over the tool's card`);
     for (const other of ['sign', 'zoom', 'scale', 'credits']) apart(tool, 'card', other);
+    apart(tool, 'card', 'search');
     for (const other of ['zoom', 'button', 'panel']) apart(tool, 'sign', other);
     if (tool.card && (tool.card.l < 0 || tool.card.r > tool.window.r)) problems.push(`${at}: the tool's card runs off the window (${JSON.stringify(tool.card)})`);
     await page.keyboard.press('Escape');
@@ -128,7 +132,9 @@ async function check(lang) {
     await page.screenshot({ path: join(shots, `${lang}-${size.name}-collapsed.png`) });
     if (folded.panel) problems.push(`${at}: the collapsed panel is still on screen`);
     if (folded.button && folded.window.r - folded.button.r !== 12) problems.push(`${at}: the panel's button is not at the right edge (${JSON.stringify(folded.button)})`);
-    for (const other of ['zoom', 'scale', 'credits', 'sign']) apart(folded, 'button', other);
+    for (const other of ['zoom', 'scale', 'credits', 'sign', 'search']) apart(folded, 'button', other);
+    if (!folded.search || folded.search.r - folded.search.l < 200) problems.push(`${at}: no room for the search box (${JSON.stringify(folded.search)})`);
+    apart(folded, 'search', 'zoom');
   }
   await page.close();
 

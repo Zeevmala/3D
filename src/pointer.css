@@ -1,0 +1,23 @@
+/* The map's own pointer: an open cross, so the spot it points at stays visible. Touch screens have no pointer, and
+   whoever asks their system for more contrast keeps the system's own. */
+@media (hover: hover) and (pointer: fine) and (prefers-contrast: no-preference) and (forced-colors: none) {
+  #map .maplibregl-canvas-container {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='31' height='31' fill='none'%3E%3Cpath d='M15.5 1v11M15.5 19v11M1 15.5h11M19 15.5h11' stroke='%23fffdf8' stroke-width='3'/%3E%3Cpath d='M15.5 2v9M15.5 20v9M2 15.5h9M20 15.5h9' stroke='%232a2622'/%3E%3C/svg%3E") 15 15, crosshair;
+  }
+  /* A tool is taking clicks: the exact spot is marked. */
+  #map[data-pointer='draw'] .maplibregl-canvas-container {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='31' height='31' fill='none'%3E%3Cpath d='M15.5 1v11M15.5 19v11M1 15.5h11M19 15.5h11' stroke='%23fffdf8' stroke-width='3'/%3E%3Cpath d='M15.5 2v9M15.5 20v9M2 15.5h9M20 15.5h9' stroke='%232a2622'/%3E%3Ccircle cx='15.5' cy='15.5' r='2.5' fill='%23fffdf8'/%3E%3Ccircle cx='15.5' cy='15.5' r='1.5' fill='%23b9564f'/%3E%3C/svg%3E") 15 15, crosshair;
+  }
+  /* Over a building, which a click will describe. */
+  #map[data-pointer='over'] .maplibregl-canvas-container {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='31' height='31' fill='none'%3E%3Cpath d='M15.5 1v7M15.5 23v7M1 15.5h7M23 15.5h7' stroke='%23fffdf8' stroke-width='3'/%3E%3Cpath d='M15.5 2v5M15.5 24v5M2 15.5h5M24 15.5h5' stroke='%232a2622'/%3E%3Ccircle cx='15.5' cy='15.5' r='5.5' stroke='%23fffdf8' stroke-width='4'/%3E%3Ccircle cx='15.5' cy='15.5' r='5.5' stroke='%23b9564f' stroke-width='2'/%3E%3C/svg%3E") 15 15, pointer;
+  }
+}
+@media (prefers-contrast: more), (forced-colors: active) {
+  #map[data-pointer='draw'] .maplibregl-canvas-container { cursor: crosshair; }
+  #map[data-pointer='over'] .maplibregl-canvas-container { cursor: pointer; }
+}
+/* Last, so that a hand holding the map wins over whatever is under it. */
+#map[data-held] .maplibregl-canvas-container { cursor: grabbing; }
+
+.view-button { font: 600 13px/1 Rubik, system-ui, sans-serif; color: #2a2622; }

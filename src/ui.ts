@@ -112,7 +112,9 @@ export function initUi(map: MlMap, base: PMTiles, loader: TileLoader): void {
   renderLegend();
   renderPresets(map);
 
-  const canvas = map.getCanvas();
+  // How the pointer looks is in pointer.css; without it the browser's own shows.
+  const pointer = (state: '' | 'draw' | 'over'): void => { map.getContainer().dataset.pointer = state; };
+  import('./pointer').then((p) => p.startPointer(map)).catch((e) => console.error('pointer:', e));
   const loaded = new Set<keyof ToolModules>();
   const failed = (e: unknown): void => console.error('tool:', e);
   let clickTaker: ((e: MapMouseEvent) => void) | null = null;
@@ -126,7 +128,7 @@ export function initUi(map: MlMap, base: PMTiles, loader: TileLoader): void {
     isLoaded: (name) => loaded.has(name),
     takeClicks(handler) {
       clickTaker = handler;
-      canvas.style.cursor = handler ? 'crosshair' : '';
+      pointer(handler ? 'draw' : '');
     },
     viewChanged() {
       // One address write once the changes pause. Browsers allow about a hundred history writes in ten
@@ -246,14 +248,14 @@ export function initUi(map: MlMap, base: PMTiles, loader: TileLoader): void {
       const raw = map.queryTerrainElevation([p.lng, p.lat]);
       const elev = raw == null ? '' : ` · ${t('elevation')} ${Math.round(raw / exaggeration)} ${t('metres')}`;
       readout.textContent = `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}${elev}`;
-      // While a tool is taking clicks (drawing a line) the cursor is its crosshair.
-      if (!clickTaker) canvas.style.cursor = buildingsAt([p.x, p.y]).length ? 'pointer' : '';
+      // While a tool is taking clicks (drawing a line) the pointer is its own.
+      if (!clickTaker) pointer(buildingsAt([p.x, p.y]).length ? 'over' : '');
     });
   });
   map.on('mouseout', () => {
     pending = null;
     readout.textContent = '';
-    if (!clickTaker) canvas.style.cursor = '';
+    if (!clickTaker) pointer('');
   });
 
   // A click goes to the tool that asked for clicks, else to click-for-info, which is fetched on the first click.

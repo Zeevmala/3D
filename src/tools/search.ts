@@ -1,5 +1,5 @@
 /**
- * Place search: the box in the panel. The name index (about 80 KB compressed) is fetched the first time the
+ * Place search: the box on the map, beside the zoom buttons. The name index (about 80 KB compressed) is fetched the first time the
  * box gets focus, never at startup, and searched in the browser. There is no geocoder and no server.
  */
 import { Popup } from 'maplibre-gl';

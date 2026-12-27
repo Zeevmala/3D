@@ -37,7 +37,7 @@ them is in the startup budget; only the buttons are.
 | Tool | What it does | Where the answer comes from |
 |---|---|---|
 | Click-for-info | Click the map: ground elevation, coordinates, the building's height and its source, and the road, stream, land cover or optional-layer feature under the click. | One feature query per click, on layers that are switched on, in a 10 px box. Nothing is fetched. |
-| Search | Place names in Hebrew and English. | `public/search-index.json` (about 80 KB compressed), fetched when the box first gets focus. No geocoder, so no street addresses. |
+| Search | Place names in Hebrew and English, in a box on the map that stays when the panel is folded. | `public/search-index.json` (about 80 KB compressed), fetched when the box first gets focus. No geocoder, so no street addresses. |
 | Measure & profile | Click to draw a line: geodesic length; click the first point to close it: area in m², dunam and km²; an elevation profile with lowest, highest, climb and descent. | Length by Vincenty's formula on WGS84, area on the authalic sphere. Heights are read from the terrain tiles themselves (`src/tools/dem.ts`), which come from the browser's cache when the map has drawn them. |
 | Import track | A GPX or GeoJSON file is drawn on the terrain and gets the same length and profile. | Read in the browser. The file is not uploaded anywhere. |
 | Sun | A date and an hour turn the hillshade, the sky and the light on the buildings to the sun's direction. From zoom 15 buildings cast shadows. | NOAA's solar position equations, for the centre of the view, in Israel time. A shadow is as long as its building's height is right, and most heights are the 9 m default. Hills cast none. |
@@ -215,6 +215,11 @@ over it with one projective transform; the render check fails if the two differ.
 **The pan limit is also a zoom limit.** MapLibre keeps the viewport inside `maxBounds`, so a tight
 box around a tall, narrow country stops a wide screen from zooming out far enough. That is the
 reason the wide surround exists.
+
+**The pointer is an open cross.** `src/pointer.css` draws it: open at rest, a red centre while a tool takes clicks,
+a ring over a building. A map held by hand shows the closed hand. `ui.ts` writes only the state, on
+`#map[data-pointer]`. Touch screens and high-contrast settings keep the system's own. It loads after the first frame
+with the 2D / 3D button (`src/pointer.ts`), so the browser's pointer shows until then.
 
 **The panel is on the right in both languages, and it folds.** `#panel` is pinned with physical `right`, so
 the text direction turns its contents and not its side; the zoom buttons stand top left. Its button
