@@ -16,22 +16,53 @@ async function theMap() {
   while (!window.map?.getCanvas) await nextFrame();
   return window.map;
 }
-/** Everything the current view needs has arrived, the close-up tier included where the camera is near enough for it. */
-const complete = (map) => map.isStyleLoaded() && map.areTilesLoaded() && (map.getZoom() < 15 || !!window.closeup?.settled());
+// What the page is still waiting for. The map's own word, "all tiles loaded", is not enough: it is also true before the
+// first tile is asked for, and between two waves of downloads (the buildings source is added only after the first frame).
+const net = { open: 0, last: 0 };
+const realFetch = window.fetch;
+window.fetch = async (...args) => {
+  net.open++;
+  try { return await realFetch(...args); } finally { net.open--; net.last = performance.now(); }
+};
+// Scripts and styles that import() fetches do not go through fetch().
+new PerformanceObserver(() => { net.last = performance.now(); }).observe({ type: 'resource', buffered: true });
+/** The app has set the page up: ui.ts runs on the map's first `load`, and adds the rest of the view from there. */
+let started = false;
+theMap().then((map) => { if (map.loaded()) started = true; else map.once('load', () => { started = true; }); });
+/** Zoom from which buildings.ts adds the buildings source. */
+const BUILDINGS_FROM = 12;
+/** A view is whole once nothing has been missing or on its way for this long. */
+const QUIET_MS = 500;
+
+/** Everything the current view needs is here now, the close-up tier included where the camera is near enough for it. */
+const complete = (map) => started && map.isStyleLoaded() && map.areTilesLoaded() && !net.open
+  && (map.getZoom() < BUILDINGS_FROM || !!map.getSource('buildings'))
+  && (map.getZoom() < 15 || !!window.closeup?.settled());
+
+/** Wait until the view is complete and stays so. Returns when it became complete, on performance.now()'s clock, or null. */
+async function whole(timeoutMs) {
+  const map = await theMap();
+  const end = performance.now() + timeoutMs;
+  let since = null;
+  while (performance.now() < end) {
+    map.triggerRepaint();
+    // Checked right after a drawn frame, so the time is that of the picture and not of a poll.
+    await new Promise((done) => { map.once('render', done); setTimeout(done, 250); });
+    const now = performance.now();
+    if (!complete(map)) since = null;
+    else if (since === null || net.last > since) since = now;
+    else if (now - since >= QUIET_MS) return since;
+  }
+  return null;
+}
 
 /**
  * Wait for the first live frame: a drawn frame, on a map that answers to input, with every tile of the view in it.
  * The clock starts when the browser starts loading the page (performance.now() counts from there).
  */
 async function live(timeoutMs = 90000) {
-  const map = await theMap();
-  const needsBuildings = map.getZoom() >= 14;
-  for (;;) {
-    // Checked right after a drawn frame, so the time is that of the picture and not of a poll.
-    await new Promise((done) => { map.once('render', done); setTimeout(done, 250); });
-    if (complete(map) && (!needsBuildings || map.getLayer('buildings-3d'))) return Math.round(performance.now());
-    if (performance.now() > timeoutMs) return null;
-  }
+  const at = await whole(timeoutMs - performance.now());
+  return at === null ? null : Math.round(at);
 }
 
 /** The map's pixels, read in the same task as the draw: afterwards the browser may already have cleared them. */
@@ -50,15 +81,7 @@ async function pixels() {
   });
 }
 
-async function settle(timeoutMs = 60000) {
-  const map = await theMap();
-  const end = performance.now() + timeoutMs;
-  do {
-    map.triggerRepaint();
-    await new Promise((done) => { map.once('render', done); setTimeout(done, 1000); });
-  } while (!complete(map) && performance.now() < end);
-  return complete(map);
-}
+const settle = async (timeoutMs = 60000) => (await whole(timeoutMs)) !== null;
 
 /** Fly the path in real time and time every frame. */
 async function fly() {
@@ -188,7 +211,7 @@ const heapMb = () => (performance.memory ? Math.round(performance.memory.usedJSH
 
 let kept = null;
 window.__bench = {
-  live, settle, fly, glide, step, inView, resolution, page, paintTimes, heapMb,
+  live, settle, pixels, fly, glide, step, inView, resolution, page, paintTimes, heapMb,
   picture: async () => pictureStats(await pixels()),
   keep: async () => { kept = await pixels(); },
   changedSinceKept: async () => { const now = await pixels(); return { buildingShare: changedShare(kept, now), ...buildingTone(kept, now) }; },

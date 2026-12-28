@@ -23,12 +23,14 @@ const wait = (ms) => new Promise((done) => setTimeout(done, ms));
  * @param {number} [options.latencyMs] added before every answer
  * @param {number} [options.mbps]      line speed shared by all downloads; 0 for no limit
  * @param {(url: string) => boolean} [options.refuse] answer 404 to these (the render check's own test)
+ * @param {(n: number) => string} [options.etag] the version tag of the n-th answer from an archive (GitHub's servers disagree on it)
  * @param {(result: object) => void} [options.onResult] a phone handed in its numbers
  */
-export function startServer({ dist, data, latencyMs = 0, mbps = 0, refuse = () => false, onResult = () => {}, port = 0, host = '127.0.0.1' }) {
+export function startServer({ dist, data, latencyMs = 0, mbps = 0, refuse = () => false, etag, onResult = () => {}, port = 0, host = '127.0.0.1' }) {
   const log = [];
   const zipped = new Map();
   let lineFreeAt = 0;
+  let archiveAnswers = 0;
 
   /** Wait for this many bytes' turn on the shared line. */
   const line = async (bytes) => {
@@ -91,6 +93,7 @@ export function startServer({ dist, data, latencyMs = 0, mbps = 0, refuse = () =
       body = Buffer.concat(parts);
       headers['content-range'] = `bytes ${start}-${end}/${size}`;
       status = 206;
+      if (etag && ext === '.pmtiles') headers.etag = etag(archiveAnswers++);
     } else {
       body = readFileSync(file);
       if (ext === '.html' && url.searchParams.has('bench')) {

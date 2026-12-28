@@ -7,6 +7,9 @@ import { getLang } from './i18n';
 import { startPointer } from './pointer';
 import type { ToolContext } from './tools/context';
 
+// Wanted at the same moment as this module, on every visit: one download instead of two (ui.ts).
+export { availableOverlays, setOverlay } from './overlays';
+
 const WORDS = {
   hide: { en: 'Hide the interface (H)', he: 'הסתרת הממשק (H)' },
   show: { en: 'Show the interface (H)', he: 'הצגת הממשק (H)' },

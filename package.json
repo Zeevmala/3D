@@ -12,6 +12,7 @@
     "budget": "node scripts/check-budget.mjs",
     "poster": "node scripts/make-poster.mjs",
     "bench": "npm run build && node bench/run.mjs",
+    "score": "node bench/score.mjs",
     "render-check": "node bench/render-check.mjs",
     "layout-check": "node bench/layout-check.mjs"
   },

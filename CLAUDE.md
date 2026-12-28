@@ -17,6 +17,7 @@ npm run dev                       # http://localhost:5173
 bash .factory/check.sh            # the gate: everything below
 bash .factory/check.sh app        # unit tests, typecheck and build, startup budget
 bash .factory/check.sh pipeline   # the data pipeline's unit tests (pip install -r pipeline/requirements.txt first)
+npm run score                     # after a build, with the data pulled: the plan's numbers (docs/scorecard.md)
 npm run render-check              # after a build, with the data pulled: draws three views in a browser
 ```
 

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { KEYFRAMES, PATH_SECONDS, poseAt } from '../bench/path.mjs';
 import { startServer } from '../bench/server.mjs';
-import { breaches, buildingTone, changedShare, frameStats, pictureStats } from '../bench/stats.mjs';
+import { breaches, buildingTone, changedShare, deltaE, frameStats, labOf, latinWords, pictureStats } from '../bench/stats.mjs';
 
 test('the camera path passes through its keyframes, stops at both ends, and turns the short way', () => {
   for (const k of KEYFRAMES) {
@@ -70,6 +70,31 @@ test('the server counts sent bytes, answers ranges, and stays inside its folders
     assert.doesNotMatch(await (await fetch(`${at}/`)).text(), /__bench/);
     assert.match(await (await fetch(`${at}/?bench=x&meter=1`)).text(), /gl-meter\.js.*client\.mjs/);
     for (const path of ['/..%2fsecret.txt', '/data/..%2f..%2fsecret.txt', '/data/%2e%2e/secret.txt']) assert.equal((await fetch(at + path)).status, 404, path);
+  } finally {
+    s.close();
+  }
+});
+
+test('colour difference: none to itself, 100 from black to white', () => {
+  assert.ok(Math.abs(deltaE(labOf(0, 0, 0), labOf(255, 255, 255)) - 100) < 0.1);
+  assert.equal(deltaE(labOf(10, 200, 30), labOf(10, 200, 30)), 0);
+  const [l, a, b] = labOf(255, 0, 0);
+  assert.ok(Math.abs(l - 53.2) < 0.2 && Math.abs(a - 80.1) < 0.2 && Math.abs(b - 67.2) < 0.2);
+});
+
+test('Latin words in a Hebrew text are found; formats, sources and addresses are not words', () => {
+  assert.deepEqual(latinWords('גובה 12 m · living street'), ['m', 'living', 'street']);
+  assert.deepEqual(latinWords('קואורדינטות (WGS84) קובץ GPX או GeoJSON https://example.org/3D/?lang=he'), []);
+});
+
+test('the server can disagree with itself about an archive, as GitHub Pages does', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'bench-'));
+  writeFileSync(join(root, 'x.pmtiles'), Buffer.alloc(100, 7));
+  const s = await startServer({ dist: root, data: root, etag: (n) => `"${n}"` });
+  try {
+    const tags = [];
+    for (let i = 0; i < 2; i++) tags.push((await fetch(`http://127.0.0.1:${s.port}/data/x.pmtiles`, { headers: { range: 'bytes=0-9' } })).headers.get('etag'));
+    assert.deepEqual(tags, ['"0"', '"1"']);
   } finally {
     s.close();
   }
