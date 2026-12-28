@@ -172,13 +172,16 @@ async function explore() {
     window.follow = () => { const p = map.project(at); window.off = Math.max(window.off, Math.hypot(p.x - 400, p.y - 260)); };
     map.on('render', window.follow);
     window.writes = 0;
+    window.clicks = 0;
+    map.on('click', () => { window.clicks++; });
   });
   await page.mouse.move(300, 300);
   await page.mouse.down();
   await page.mouse.move(420, 280, { steps: 4 });
   await page.mouse.up();
   await still();
-  const turned = await page.evaluate(() => { map.off('render', window.follow); return { off: window.off, bearing: map.getBearing(), writes: window.writes }; });
+  const turned = await page.evaluate(() => { map.off('render', window.follow); return { off: window.off, bearing: map.getBearing(), writes: window.writes, clicks: window.clicks }; });
+  if (turned.clicks) problems.push('explore: the map took a drag for a click');
   if (Math.abs(turned.bearing - 173) > 2) problems.push(`explore: a drag of 120 px turned the view to ${turned.bearing}, not 173`);
   if (turned.off > 1) problems.push(`explore: the ring's ground moved ${turned.off.toFixed(1)} px on the screen while turning`);
   if (turned.writes !== 1) problems.push(`explore: a turn wrote the address ${turned.writes} times`);

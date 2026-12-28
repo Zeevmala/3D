@@ -150,6 +150,13 @@ function enter(ctx: ToolContext): () => void {
   let button = 0;
   let from = { x: 0, y: 0 };
   let dragging = false;
+  let dragged = false;
+  // The browser ends a drag with a click. The map drops it by where the button went down, which it forgets when a glide
+  // starts (`map.stop()` resets its handlers), so here the click is kept from it.
+  addEventListener('click', (e) => {
+    if (dragged && canvasBox.contains(e.target as Node)) e.stopPropagation();
+    dragged = false;
+  }, { signal, capture: true });
   const drop = (e: PointerEvent): void => {
     if (!down.delete(e.pointerId)) return;
     fingers = down.size;
@@ -162,6 +169,7 @@ function enter(ctx: ToolContext): () => void {
     if (!down.size) {
       button = e.button === 2 || e.ctrlKey ? 2 : 0;
       from = { x: e.clientX, y: e.clientY };
+      dragged = false;
     }
     down.set(e.pointerId, { x: e.clientX, y: e.clientY });
   }, { signal });
@@ -170,7 +178,7 @@ function enter(ctx: ToolContext): () => void {
     if (!was) return;
     if (!dragging) {
       if (Math.hypot(e.clientX - from.x, e.clientY - from.y) < CLICK_PX && down.size < 2) return;
-      dragging = true;
+      dragging = dragged = true;
       map.getContainer().dataset.held = '';
       canvasBox.setPointerCapture(e.pointerId);
     }
