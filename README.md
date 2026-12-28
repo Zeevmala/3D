@@ -271,7 +271,7 @@ with the 2D / 3D button (`src/pointer.ts`, started by `src/interface.ts`), so th
 the text direction turns its contents and not its side; the zoom buttons stand top left. Its button
 (`#panel-toggle`) collapses it to that button alone, and every section is a `<details>` under its heading.
 Whether the panel is open is written on `<html data-panel>` by the script in `index.html` before the panel
-is on screen: collapsed on a phone, otherwise as the visitor left it (`src/panel.ts` keeps the panel's
+is on screen: folded on a first visit and always on a phone, otherwise as the visitor left it (`src/panel.ts` keeps the panel's
 state and the open sections in `localStorage`). Nothing around the map may end up under the panel: its
 height stops short of the credits (`--below`), cards, the readout and the street sign centre on the part
 of the map it leaves free (`--ps`), an info popup beside it opens to the left of the click

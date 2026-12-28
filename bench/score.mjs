@@ -144,6 +144,8 @@ const CHECKS = {
   overlaps: { step: 5, what: 'things on the map that lie over each other with a tool open, at three widths', aim: '0', run: () => view(`#15.8/${TEL_AVIV}/-20/60`, async (page) => {
     const found = new Set();
     await page.waitForSelector('#street-sign', { state: 'attached' });
+    // With the panel open, which leaves the least room; on a phone it folds by itself when the tool opens.
+    await click(page, '#panel-toggle');
     for (const viewport of [LAPTOP, { width: 768, height: 1024 }, PHONE]) {
       await page.setViewportSize(viewport);
       for (const tool of ['sun', 'measure']) {

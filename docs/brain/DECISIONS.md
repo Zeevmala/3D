@@ -57,6 +57,9 @@ held when this file was started, each with where it is stated.
   recognised by size")
 - 2026-12-28: In the Hebrew interface a term of the data with no translation is left out, never shown in English.
   `src/tools/terms.ts` holds the translations; names stay as the data has them. (`src/tools/terms.ts`)
+- 2026-12-29: The side panel starts folded on a first visit, by the owner's instruction. Search, the zoom buttons and
+  the panel's own button stay on screen, and a visitor who leaves the panel open finds it open. (README, "The panel is
+  on the right in both languages, and it folds")
 
 ## Open
 

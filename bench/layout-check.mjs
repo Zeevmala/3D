@@ -156,6 +156,15 @@ async function check(lang) {
   }
   await page.close();
 
+  // A first visit on a wide window: the panel is folded, and search, the zoom buttons and the panel's button are there.
+  const wide = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  await wide.goto(`${home}?lang=${lang}`, { waitUntil: 'domcontentloaded' });
+  await wide.waitForSelector('.maplibregl-ctrl-top-left button', { timeout: 30000 });
+  const visit = await measure(wide);
+  if (visit.panel) problems.push(`${lang} first visit: the panel starts open`);
+  for (const part of ['button', 'search', 'zoom']) if (!visit[part]) problems.push(`${lang} first visit: ${part} is not on screen`);
+  await wide.close();
+
   // A phone's first paint: the panel starts collapsed, and its button works before the map has loaded.
   const phone = await browser.newPage({ viewport: SIZES[2] });
   await phone.goto(`${home}?lang=${lang}`, { waitUntil: 'domcontentloaded' });
