@@ -71,7 +71,7 @@ export function showInfo(ctx: ToolContext, e: MapMouseEvent): void {
   const features = layers.length
     ? map.queryRenderedFeatures([[x - REACH_PX, y - REACH_PX], [x + REACH_PX, y + REACH_PX]], { layers })
     : [];
-  const lines = describeFeatures(features.map((f) => ({ layerId: f.layer.id, properties: f.properties ?? {} })));
+  const lines = describeFeatures(features.map((f) => ({ layerId: f.layer.id, properties: f.properties ?? {} })), undefined, getLang());
 
   const content = el('div', { class: 'info-popup', dir: getLang() === 'he' ? 'rtl' : 'ltr' });
   if (building) content.append(...buildingSection(building));

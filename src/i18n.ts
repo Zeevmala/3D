@@ -39,6 +39,7 @@ const STRINGS = {
   toggleLang: { he: 'English', en: 'עברית' },
   panelToggle: { he: 'הצגה או הסתרה של לוח הבקרה', en: 'Show or hide the control panel' },
   metres: { he: 'מ׳', en: 'm' },
+  kilometres: { he: 'ק״מ', en: 'km' },
 } as const;
 
 export type StringKey = keyof typeof STRINGS;

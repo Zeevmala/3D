@@ -10,6 +10,7 @@ const page = Object.assign(new FakeElement('document'), {
   body: new FakeElement('body'),
   documentElement: { classList: { contains: (c) => classes.has(c), toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) } },
   activeElement: null,
+  baseURI: 'https://example.org/3D/',
   getElementById: (id) => page.body.querySelector(`#${id}`),
 });
 page.querySelector = () => page.group;
@@ -46,9 +47,14 @@ test('the button hides it, and the handle brings it back', () => {
 test('Esc stops a flight, from inside the search box as well, and leaves a still map alone', () => {
   key({ key: 'Escape' });
   assert.equal(map.stops, 0);
+  let prevented = 0;
+  const preventDefault = () => { prevented++; };
+  key({ key: 'Escape', preventDefault });
+  assert.equal(prevented, 0, 'an Esc that stops nothing is left to the open card');
   map.moving = true;
-  key({ key: 'Escape', target: Object.assign(new FakeElement('input'), { type: 'search' }) });
+  key({ key: 'Escape', preventDefault, target: Object.assign(new FakeElement('input'), { type: 'search' }) });
   assert.equal(map.stops, 1);
+  assert.equal(prevented, 1, 'one that stops the camera is used up');
 });
 
 test('hidden or not, the credits stay, and a right drag turns one way', () => {

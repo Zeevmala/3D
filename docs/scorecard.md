@@ -76,8 +76,30 @@ a real card; the speed is about a hundred times lower and says nothing about a p
 - the browser reports a script or WebGL error,
 - a view passes its limit in `bench/budget.json` for requests, bytes or graphics memory, or `budget.json` for startup code.
 
+A view counts as loaded once nothing it needs has been missing or on its way for half a second (`bench/client.mjs`).
+Until 28 December 2026 the check asked the map alone, which also says yes before the first tile is asked for and between
+two waves of downloads, so request counts and sizes from before that day can be too low.
+
 It also runs the check with the data withheld and fails if the check does *not* fail. It never judges a frame rate or a
 load time.
+
+## The score
+
+`npm run score` prints one number for each step of the climbing plan of 27 December 2026, drawn on the processor, so none
+is a speed. `bench/score.mjs` says how each is measured; `-- --only <names>` runs some, `-- --dist <folder>` measures
+another build. It fails nothing: a number that must hold belongs in one of the CI checks above. Its definitions were
+written after the plan, so a first reading can differ from the plan's own "before".
+
+First reading, 28 December 2026. Before is `16d1fe2`, after is the end of stage 1.
+
+| Step | Number | Before | After |
+|---|---|---|---|
+| 1 | Jerusalem view called loaded too early | 1 of 7 runs | 0 of 9 |
+| 2 | Clicks heard from 3 drags in Explore mode | 3 | 0 |
+| 3 | Tile errors when servers disagree on the tag, read as Chrome on Windows does | 30 | 0 |
+| 4 | Screen covered on a first visit, 1280 x 720 | 23.2% | 22.1%: the side panel is still open |
+| 5 | Overlaps with a tool open, at three widths | 2 | 0 |
+| 5 | English words in Hebrew cards and popups | 18 | 0 |
 
 ## Progress
 

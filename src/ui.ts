@@ -41,7 +41,7 @@ function setVisibility(map: MlMap, layers: string[], visible: boolean): void {
  * only now, after the first frame, so neither delays it.
  */
 async function renderOverlays(map: MlMap, base: PMTiles): Promise<void> {
-  const { availableOverlays, setOverlay } = await import('./overlays');
+  const { availableOverlays, setOverlay } = await import('./interface');
   const overlays = await availableOverlays(base);
   if (!overlays.length) return;
   const box = $('overlays');

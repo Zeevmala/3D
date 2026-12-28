@@ -5,12 +5,12 @@
  */
 import type { GeoJSONSource, MapMouseEvent } from 'maplibre-gl';
 import { TERRAIN_MAXZOOM, TERRAIN_MINZOOM, TERRAIN_TILE_SIZE, TERRAIN_TILES } from '../config';
-import { el, openCard, rows, type Card } from './card';
+import { closeCard, el, openCard, rows, type Card } from './card';
 import type { ToolContext } from './context';
 import { DemSampler, pickZoom, pixelSizeMetres, type DemTile } from './dem';
 import { formatArea, formatDistance, lineLength, ringArea, sampleLine, type LngLat } from './geodesy';
 import { profileShape, profileStats } from './profile';
-import { tt } from './strings';
+import { tt, units } from './strings';
 
 /** What a GeoJSON source accepts; taken from MapLibre's own signature so no extra type package is needed. */
 type SourceData = Parameters<GeoJSONSource['setData']>[0];
@@ -62,6 +62,8 @@ interface Session {
   timer: number;
 }
 let session: Session | null = null;
+/** The line drawn last. Closing the card, with Esc or for another tool, does not lose it; Clear does. */
+let kept: { points: LngLat[]; closed: boolean } = { points: [], closed: false };
 
 function ensureLayers(ctx: ToolContext): void {
   const { map } = ctx;
@@ -106,8 +108,8 @@ const path = (s: Session): LngLat[] => (s.closed ? [...s.points, s.points[0]] : 
 function renderSummary(s: Session): void {
   const line = path(s);
   const pairs: [string, string][] = [];
-  if (line.length >= 2) pairs.push([s.closed ? tt('perimeter') : tt('length'), formatDistance(lineLength(line))]);
-  if (s.closed) pairs.push([tt('area'), formatArea(ringArea(s.points))]);
+  if (line.length >= 2) pairs.push([s.closed ? tt('perimeter') : tt('length'), formatDistance(lineLength(line), units())]);
+  if (s.closed) pairs.push([tt('area'), formatArea(ringArea(s.points), units())]);
   s.summary.replaceChildren(pairs.length ? rows(pairs) : el('p', { class: 'tool-note', textContent: tt('measureHint') }));
   if (s.undo) s.undo.disabled = !s.points.length;
 }
@@ -146,7 +148,7 @@ async function renderProfile(s: Session): Promise<void> {
   svg.setAttribute('viewBox', `0 0 ${VIEW_W} ${VIEW_H}`);
   svg.setAttribute('preserveAspectRatio', 'none');
   svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', `${tt('lowest')} ${Math.round(stats.min)} m, ${tt('highest')} ${Math.round(stats.max)} m`);
+  svg.setAttribute('aria-label', `${tt('lowest')} ${Math.round(stats.min)} ${tt('metres')}, ${tt('highest')} ${Math.round(stats.max)} ${tt('metres')}`);
   const part = (name: string, attrs: Record<string, string>): SVGElement => {
     const node = document.createElementNS(SVG, name);
     for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
@@ -156,7 +158,7 @@ async function renderProfile(s: Session): Promise<void> {
   part('path', { class: 'profile-area', d: shape.area });
   part('path', { class: 'profile-line', d: shape.line });
   const cursor = part('line', { class: 'profile-cursor', y1: '0', y2: String(VIEW_H), x1: '-10', x2: '-10' });
-  const readout = el('div', { class: 'profile-readout', dir: 'ltr' });
+  const readout = el('div', { class: 'profile-readout', dir: 'auto' });
 
   const point = (e: PointerEvent): void => {
     const box = svg.getBoundingClientRect();
@@ -165,7 +167,7 @@ async function renderProfile(s: Session): Promise<void> {
     cursor.setAttribute('x1', x);
     cursor.setAttribute('x2', x);
     const elevation = elevations[i];
-    readout.textContent = `${formatDistance(along[i])} · ${elevation !== null ? `${Math.round(elevation)} m` : '?'}`;
+    readout.textContent = `${formatDistance(along[i], units())} · ${elevation !== null ? `${Math.round(elevation)} ${tt('metres')}` : '?'}`;
     draw(s, samples[i].point);
   };
   svg.addEventListener('pointermove', point);
@@ -181,10 +183,10 @@ async function renderProfile(s: Session): Promise<void> {
     el('div', { class: 'profile' }, svg as unknown as Node),
     readout,
     rows([
-      [tt('lowest'), `${Math.round(stats.min)} m`],
-      [tt('highest'), `${Math.round(stats.max)} m`],
-      [tt('climb'), `${Math.round(stats.climb)} m`],
-      [tt('descent'), `${Math.round(stats.descent)} m`],
+      [tt('lowest'), `${Math.round(stats.min)} ${tt('metres')}`],
+      [tt('highest'), `${Math.round(stats.max)} ${tt('metres')}`],
+      [tt('climb'), `${Math.round(stats.climb)} ${tt('metres')}`],
+      [tt('descent'), `${Math.round(stats.descent)} ${tt('metres')}`],
     ]),
     el('p', { class: 'tool-note', textContent: tt('profileNote') }),
   );
@@ -218,10 +220,11 @@ function onClick(s: Session, e: MapMouseEvent): void {
   refresh(s);
 }
 
-function start(ctx: ToolContext, title: string, editable: boolean, points: LngLat[]): Session {
+function start(ctx: ToolContext, title: string, editable: boolean, points: LngLat[], closed = false): Session {
   const card = openCard(title, () => {
     if (session !== s) return;
     session = null;
+    if (editable) kept = { points: s.points, closed: s.closed };
     clearTimeout(s.timer);
     ctx.takeClicks(null);
     if (editable) ctx.map.doubleClickZoom.enable();
@@ -230,7 +233,7 @@ function start(ctx: ToolContext, title: string, editable: boolean, points: LngLa
   const summary = el('div');
   const profile = el('div');
   card.body.append(summary, profile);
-  const s: Session = { ctx, card, points, closed: false, editable, turn: 0, summary, profile, undo: null, timer: 0 };
+  const s: Session = { ctx, card, points, closed, editable, turn: 0, summary, profile, undo: null, timer: 0 };
   if (editable) {
     const undo = el('button', { type: 'button', textContent: tt('undo') });
     undo.addEventListener('click', () => {
@@ -256,10 +259,12 @@ function start(ctx: ToolContext, title: string, editable: boolean, points: LngLa
   return s;
 }
 
-/** Open the tool for drawing. */
+/** Open the tool for drawing, with the line it was closed on. */
 export function open(ctx: ToolContext): void {
   ctx.showMap();
-  start(ctx, tt('measureTitle'), true, []);
+  // First, so that a card already open on a line hands that line over.
+  closeCard();
+  start(ctx, tt('measureTitle'), true, kept.points, kept.closed);
 }
 
 /**

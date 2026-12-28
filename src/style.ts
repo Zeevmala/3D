@@ -1,7 +1,7 @@
 import type { ExpressionSpecification, LayerSpecification, LightSpecification, StyleSpecification, VectorSourceSpecification } from 'maplibre-gl';
 import {
   BASE_TILES,
-  DATA_BASE,
+  BUILDINGS_ARCHIVE,
   DEFAULT_BUILDING_HEIGHT_M,
   DEFAULT_EXAGGERATION,
   DETAIL_BOUNDS,
@@ -419,7 +419,7 @@ export function buildStyle(lang: Lang = 'en'): StyleSpecification {
 }
 
 export function buildingsSource(): VectorSourceSpecification {
-  return { type: 'vector', url: `pmtiles://${DATA_BASE}buildings.pmtiles` };
+  return { type: 'vector', url: `pmtiles://${BUILDINGS_ARCHIVE}` };
 }
 
 /** Building layers in draw order, inserted below the labels by buildings.ts. */

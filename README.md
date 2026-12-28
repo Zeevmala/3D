@@ -20,6 +20,7 @@ npm test           # unit tests (Node 22.18+)
 npm run budget     # after a build: fails if startup code grows past budget.json
 npm run render-check  # after a build: draws three views in a browser, fails if one is blank or over bench/budget.json
 npm run poster     # after a build: takes the picture shown while the map loads; run it when the opening view changes
+npm run score      # after a build: the plan's numbers, one per step (docs/scorecard.md); `-- --only drags,tags` for some of them
 npm run bench      # measures frame rate, load and memory on this computer, then on a phone (docs/scorecard.md)
 ```
 
@@ -38,9 +39,9 @@ them is in the startup budget; only the buttons are.
 |---|---|---|
 | Click-for-info | Click the map: ground elevation, coordinates, the building's height and its source, and the road, stream, land cover or optional-layer feature under the click. | One feature query per click, on layers that are switched on, in a 10 px box. Nothing is fetched. |
 | Search | Place names in Hebrew and English, in a box on the map that stays when the panel is folded. | `public/search-index.json` (about 80 KB compressed), fetched when the box first gets focus. No geocoder, so no street addresses. |
-| Measure & profile | Click to draw a line: geodesic length; click the first point to close it: area in m², dunam and km²; an elevation profile with lowest, highest, climb and descent. | Length by Vincenty's formula on WGS84, area on the authalic sphere. Heights are read from the terrain tiles themselves (`src/tools/dem.ts`), which come from the browser's cache when the map has drawn them. |
+| Measure & profile | Click to draw a line: geodesic length; click the first point to close it: area in m², dunam and km²; an elevation profile with lowest, highest, climb and descent. Closing the card keeps the line for the next time; Clear empties it. | Length by Vincenty's formula on WGS84, area on the authalic sphere. Heights are read from the terrain tiles themselves (`src/tools/dem.ts`), which come from the browser's cache when the map has drawn them. |
 | Import track | A GPX or GeoJSON file is drawn on the terrain and gets the same length and profile. | Read in the browser. The file is not uploaded anywhere. |
-| Sun | A date and an hour turn the sky and the light on the buildings to the sun's direction. From zoom 15 buildings cast shadows. The relief keeps its lamp in the north-west, because shading lit from the south reads inside out. | NOAA's solar position equations, for the centre of the view, in Israel time. A shadow is as long as its building's height is right, and most heights are the 9 m default. Hills cast none. |
+| Sun | A date and an hour turn the sky and the light on the buildings to the sun's direction. From zoom 15 buildings cast shadows. A time left on shows under the search box, with a button that ends it. The relief keeps its lamp in the north-west, because shading lit from the south reads inside out. | NOAA's solar position equations, for the centre of the view, in Israel time. A shadow is as long as its building's height is right, and most heights are the 9 m default. Hills cast none. |
 | Explore | One button or `E`. A left or one-finger drag turns and tilts around a ring on the ground, a right drag slides it, `W A S D` glide it, the wheel zooms to it; on a phone two thumb pads do the same. A click on a building opens its details and flies the ring there. | The map's own camera, see below. |
 | Tour | The camera flies through the preset views; any touch of the map stops it. | `PRESETS` in `src/config.ts`. |
 | Share | A link to the view, a share sheet where the device has one, and an `<iframe>` snippet. | The address itself, see below. |
@@ -165,6 +166,13 @@ use the population in the tiles. The Hebrew ones come from the search index, whi
 `public/sea-beyond.json` (`scripts/build-sea.py`) fills the gap, coarsely, below zoom 9. Widening the ocean in the
 pipeline would replace it.
 
+**The archives are recognised by size, and their address names the release.** GitHub Pages serves one file under several
+ETags, `"<time>-<size>"`, because its servers disagree on the time. The PMTiles reader took that for a changed file and
+gave tiles up, above all in Chrome on Windows, where it reads past the browser's cache. `src/archive.ts` compares the size
+alone. The Pages build adds the `data` branch's commit to every data address (`?v=`, `VITE_DATA_VERSION`), so a new release
+is never mixed with cached pieces of the old one. It is a query and not a folder on purpose: a page still open from before a
+release keeps working, because the old address goes on answering and the new size makes the reader start over.
+
 **Two resolutions of terrain.** Zoom 9-12 tiles cover Israel and its close surroundings; zoom 5-8
 tiles cover a much wider box so a landscape screen can show the whole country without the relief
 ending in a hard edge. Outside the detailed box the renderer asks for deeper tiles, gets a 404,
@@ -247,8 +255,12 @@ box around a tall, narrow country stops a wide screen from zooming out far enoug
 reason the wide surround exists.
 
 **The interface can be hidden whole.** `H` or the crossed eye under the zoom buttons sets the class `bare` on `<html>`
-(`src/interface.ts`); the credits stay, as the data's licences ask. `?` lists the keys, and Esc stops any camera flight.
+(`src/interface.ts`); the credits stay, as the data's licences ask. `?` lists the keys. Esc does one thing a press: it stops a camera flight, or else closes what is open.
 Keys are read by their place on the keyboard as well as by letter, because `H` types another letter in a Hebrew layout.
+
+**The source details open on a click.** The credits in the corner start closed behind their icon, with a short
+"© OpenStreetMap" beside it (`#osm-credit`) that never needs a click; opening the details puts it away, because they
+carry it too. Neither goes with the interface (`H`) or in an embed.
 
 **The pointer is an open cross.** `src/pointer.css` draws it: open at rest, a red centre while a tool takes clicks,
 a ring over a building. A map held by hand shows the closed hand. `ui.ts` writes only the state, on

@@ -131,18 +131,22 @@ export function sampleLine(line: LngLat[], count: number): { point: LngLat; alon
 }
 
 /** "842 m", "12.4 km", "128 km". */
-export function formatDistance(metres: number): string {
+/** The units' own names; strings.ts has them in both languages. */
+export interface Units { m: string; km: string; m2: string; km2: string; dunam: string }
+const ENGLISH: Units = { m: 'm', km: 'km', m2: 'm²', km2: 'km²', dunam: 'dunam' };
+
+export function formatDistance(metres: number, units = ENGLISH): string {
   if (!Number.isFinite(metres)) return '';
-  if (metres < 1000) return `${Math.round(metres)} m`;
+  if (metres < 1000) return `${Math.round(metres)} ${units.m}`;
   const km = metres / 1000;
-  return `${km < 100 ? km.toFixed(km < 10 ? 2 : 1) : Math.round(km)} km`;
+  return `${km < 100 ? km.toFixed(km < 10 ? 2 : 1) : Math.round(km)} ${units.km}`;
 }
 
 /** Square metres below a hectare, then dunams (1,000 m², the unit Israeli planning uses) with km² from 1 km². */
-export function formatArea(m2: number): string {
+export function formatArea(m2: number, units = ENGLISH): string {
   if (!Number.isFinite(m2)) return '';
-  if (m2 < 10000) return `${Math.round(m2).toLocaleString('en')} m²`;
+  if (m2 < 10000) return `${Math.round(m2).toLocaleString('en')} ${units.m2}`;
   const dunam = m2 / 1000;
-  const dunamText = `${dunam < 100 ? dunam.toFixed(1) : Math.round(dunam).toLocaleString('en')} dunam`;
-  return m2 < 1e6 ? dunamText : `${dunamText} (${(m2 / 1e6).toFixed(2)} km²)`;
+  const dunamText = `${dunam < 100 ? dunam.toFixed(1) : Math.round(dunam).toLocaleString('en')} ${units.dunam}`;
+  return m2 < 1e6 ? dunamText : `${dunamText} (${(m2 / 1e6).toFixed(2)} ${units.km2})`;
 }

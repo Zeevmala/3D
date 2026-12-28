@@ -1,7 +1,9 @@
 // Run with `npm test`. What click-for-info says about a feature. The inputs are tile attributes: other people's data.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildingFacts, describeFeature, describeFeatures, INFO_LAYERS } from '../src/tools/info-core.ts';
+import './helpers/page.mjs';
+
+const { buildingFacts, describeFeature, describeFeatures, INFO_LAYERS } = await import('../src/tools/info-core.ts');
 
 test('each kind of feature gets its line', () => {
   assert.deepEqual(describeFeature('roads-major', { kind: 'road', class: 'motorway' }), { label: 'road', value: 'motorway' });
@@ -53,4 +55,23 @@ test('the building card reports the fused height and where it came from', () => 
   // Tile attributes arrive as strings as often as numbers.
   assert.equal(buildingFacts({ height: '17.5' }, 3.2, 9).heightMetres, 17.5);
   assert.equal(buildingFacts({ height: 'tall' }, 3.2, 9).source, 'sourceDefault');
+});
+
+test('in Hebrew the data\'s own terms are translated, and one without a translation is left out', () => {
+  // Every class the tiles hold today (public/data, 28 December 2026).
+  const classes = {
+    'roads-minor': ['class', 'motorway trunk primary secondary tertiary residential living_street unclassified service pedestrian'],
+    water: ['subtype', 'ocean lake pond reservoir river stream canal spring human_made'],
+    'land-cover': ['subtype', 'barren urban crop forest grass shrub wetland mangrove'],
+  };
+  for (const [layer, [property, words]] of Object.entries(classes)) {
+    for (const word of words.split(' ')) assert.match(describeFeature(layer, { [property]: word }, 'he').value, /^[\u05d0-\u05ea ]+$/, `${layer} ${word}`);
+  }
+  assert.equal(describeFeature('roads-minor', { class: 'bridleway' }, 'he').value, '');
+  assert.deepEqual(describeFeatures([{ layerId: 'water', properties: { subtype: 'lake' } }], 6, 'he'), [{ label: 'water', value: 'אגם' }]);
+});
+
+test('a trail mark is named by its colour, not by the colour\'s code', () => {
+  assert.equal(describeFeature('trails', { name: 'שביל ישראל', colour: '#f08a00' }).value, 'שביל ישראל, orange');
+  assert.equal(describeFeature('trails', { colour: '#cc0000' }, 'he').value, 'אדום');
 });

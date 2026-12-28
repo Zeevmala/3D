@@ -137,6 +137,8 @@ export function attach(ctx: ToolContext, input: HTMLInputElement, list: HTMLULis
         choose(hit);
       }
     } else if (e.key === 'Escape') {
+      // The list goes first; a tool's card under it stays for the next press.
+      if (!list.hidden) e.stopPropagation();
       show(false);
     }
   });

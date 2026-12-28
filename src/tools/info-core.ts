@@ -4,7 +4,9 @@
  * Every value comes out of a tile, which is other people's data (OpenStreetMap names, ministry attribute
  * tables). The caller writes these strings as text, never as HTML.
  */
+import type { Lang } from '../i18n';
 import type { ToolString } from './strings';
+import { markColour, term } from './terms';
 
 export interface InfoLine {
   /** What kind of thing it is, as a wording key. */
@@ -17,8 +19,6 @@ export interface InfoLine {
 
 type Props = Record<string, unknown>;
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '');
-/** `living_street` -> `living street`. */
-const words = (value: unknown): string => text(value).replace(/_/g, ' ');
 
 /** The map's layers that click-for-info reads, topmost first. Building layers are handled apart: they get the full card. */
 export const INFO_LAYERS = [
@@ -28,7 +28,8 @@ export const INFO_LAYERS = [
 ];
 
 /** One line for a feature of one of INFO_LAYERS, or null when there is nothing worth saying. */
-export function describeFeature(layerId: string, props: Props): InfoLine | null {
+export function describeFeature(layerId: string, props: Props, lang: Lang = 'en'): InfoLine | null {
+  const words = (value: unknown): string => term(text(value), lang);
   switch (layerId) {
     case 'label-city':
     case 'label-city-mid':
@@ -38,7 +39,7 @@ export function describeFeature(layerId: string, props: Props): InfoLine | null 
     case 'label-hood':
       return text(props.name) ? { label: 'place', value: text(props.name) } : null;
     case 'trails':
-      return { label: 'trail', value: [text(props.name), text(props.colour)].filter(Boolean).join(', ') };
+      return { label: 'trail', value: [text(props.name), markColour(text(props.colour), lang)].filter(Boolean).join(', ') };
     case 'bike-tracks':
       return { label: 'bikeTrack', value: '' };
     case 'roads-major':
@@ -63,11 +64,11 @@ export function describeFeature(layerId: string, props: Props): InfoLine | null 
 }
 
 /** Lines for a list of features: the first of each distinct line, at most `limit`. */
-export function describeFeatures(features: { layerId: string; properties: Props }[], limit = 6): InfoLine[] {
+export function describeFeatures(features: { layerId: string; properties: Props }[], limit = 6, lang: Lang = 'en'): InfoLine[] {
   const seen = new Set<string>();
   const lines: InfoLine[] = [];
   for (const feature of features) {
-    const line = describeFeature(feature.layerId, feature.properties);
+    const line = describeFeature(feature.layerId, feature.properties, lang);
     if (!line) continue;
     const key = `${line.label}|${line.value}|${line.note ?? ''}`;
     if (seen.has(key)) continue;

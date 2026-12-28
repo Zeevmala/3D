@@ -4,8 +4,9 @@ import { addProtocol, AttributionControl, Map as MlMap, NavigationControl, setWo
 // MapLibre 6 is ESM-only and ships its worker as a separate module; have Vite bundle it and hand over the URL.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { PMTiles, Protocol } from 'pmtiles';
-import { BASE_ARCHIVE, COUNTRY_BOUNDS, DATA_BASE, MAX_BOUNDS } from './config';
-import { applyLang, getLang, mapLocale } from './i18n';
+import { ArchiveSource } from './archive';
+import { BASE_ARCHIVE, BUILDINGS_ARCHIVE, COUNTRY_BOUNDS, DATA_BASE, MAX_BOUNDS } from './config';
+import { applyLang, getLang, mapLocale, t } from './i18n';
 import { initPanel, viewPadding } from './panel';
 import { smoothEdges } from './quality';
 import { LightScaleControl } from './scale';
@@ -25,8 +26,10 @@ function main(): void {
   // metadata: an archive read by URL (buildings) brings its own credit line, written by the pipeline.
   const protocol = new Protocol({ metadata: true });
   // The base archive is read by three sources (style.ts); register it here so the panel can ask it which layers it holds.
-  const base = new PMTiles(BASE_ARCHIVE);
+  const base = new PMTiles(new ArchiveSource(BASE_ARCHIVE));
   protocol.add(base);
+  // Named here for its reader (archive.ts); nothing of it is fetched until the camera comes near (buildings.ts).
+  protocol.add(new PMTiles(new ArchiveSource(BUILDINGS_ARCHIVE)));
   const shared = shareTiles(protocol.tile as unknown as TileLoader, (url) => url.startsWith(`pmtiles://${DATA_BASE}`), 64);
   // Shared by both archives: the base map's three sources read the same tiles, and so do the plain and the close-up buildings.
   addProtocol('pmtiles', shared as unknown as Parameters<typeof addProtocol>[1]);
@@ -59,8 +62,11 @@ function main(): void {
   // The zoom buttons sit opposite the panel, which is on the right whatever the language.
   map.addControl(new NavigationControl({ visualizePitch: true }), 'top-left');
   // Not MapLibre's ScaleControl: with terrain on, it reads the depth buffer back from the GPU on every move.
-  map.addControl(new LightScaleControl(), 'bottom-left');
+  map.addControl(new LightScaleControl(100, [t('metres'), t('kilometres')]), 'bottom-left');
   map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
+  // The source details wait for a click on their icon. MapLibre opens them the first time it folds them, so it is told
+  // that this has been done. #osm-credit (index.html) stands beside the icon meanwhile.
+  document.querySelector('.maplibregl-ctrl-attrib')?.classList.add('maplibregl-compact');
 
   // A shared link (URL hash) wins; otherwise frame the whole country.
   // index.html works the same view out for the picture it shows first.

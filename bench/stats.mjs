@@ -85,3 +85,20 @@ export function breaches(values, limits) {
   }
   return out;
 }
+
+/** An sRGB colour (0 to 255 a channel) in CIE Lab, D65: distances in it are roughly what an eye sees. */
+export function labOf(r, g, b) {
+  const [R, G, B] = [r, g, b].map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  const f = (t) => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116);
+  const x = f((0.4124564 * R + 0.3575761 * G + 0.1804375 * B) / 0.95047);
+  const y = f(0.2126729 * R + 0.7151522 * G + 0.072175 * B);
+  const z = f((0.0193339 * R + 0.119192 * G + 0.9503041 * B) / 1.08883);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+/** Difference between two Lab colours (CIE76): about 2 is just visible side by side. */
+export const deltaE = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+/** Names that are written in Latin letters in Hebrew too: formats, a coordinate system, the data's sources. */
+const LATIN_NAMES = new Set(['GPX', 'GeoJSON', 'WGS84', 'OpenStreetMap', 'PNG', 'SRTM']);
+/** The words of a text that are in Latin letters and need not be. Addresses do not count. */
+export const latinWords = (text) => (text.replace(/https?:\S+/g, '').match(/[A-Za-z][A-Za-z0-9²'-]*/g) ?? []).filter((w) => !LATIN_NAMES.has(w));
