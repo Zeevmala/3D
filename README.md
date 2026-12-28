@@ -208,10 +208,19 @@ reaches zoom 12 (`src/buildings.ts`), so the national view doesn't fetch its hea
 from zoom and latitude (`src/scale.ts`) instead of MapLibre's ScaleControl, which reads the depth buffer
 back from the GPU on every move when terrain is on. Hover runs at most one feature query per frame, and none
 below zoom 14; a click runs one query for click-for-info, on visible layers only. `npm run budget` (also in CI and the Pages build) fails if the gzip size of
-`index.html`, its scripts and styles and the MapLibre worker passes `budget.json`, or if there are more of
+`index.html`, its scripts and styles, the MapLibre worker and what these import passes `budget.json`, or if there are more of
 those files than it allows (each is a request before the first frame). Tools load with `import()` so they
 stay outside that budget (`src/tools/`, wired in `src/ui.ts`); the optional layers (`src/overlays.ts`) do the
 same, and each adds its source only when it is first switched on.
+
+**MapLibre is built from its source.** Its npm package holds two bundles that need nothing else, one for the page and
+one for the worker that prepares tiles, and each carries its own copy of what both use. `scripts/maplibre-once.ts`
+builds them from the source in the same package instead, so the common part is one file (`maplibre-gl-shared`) that the
+page and the worker both import. That took startup from 471.7 to 351.0 KB, for one more request. MapLibre's own compiler
+setting for class fields is kept, because the usual one would wipe values its classes inherit. In an iframe with
+`sandbox` the worker starts from one line that imports it by full address. File names carry
+a hash of their content, so an old worker never meets a new common part. `npm run dev` still uses the package's
+bundles, so after a MapLibre upgrade run `npm run render-check`, which draws the build.
 
 **Two drawings of the same buildings.** From zoom 15 the buildings are drawn by `src/closeup/`, a three.js layer in
 MapLibre's own canvas, from the same tiles. The plain extrusions stay in the style at zero opacity: MapLibre skips
