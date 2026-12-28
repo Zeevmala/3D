@@ -64,6 +64,9 @@ function main(): void {
   // Not MapLibre's ScaleControl: with terrain on, it reads the depth buffer back from the GPU on every move.
   map.addControl(new LightScaleControl(), 'bottom-left');
   map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
+  // The source details wait for a click on their icon. MapLibre opens them the first time it folds them, so it is told
+  // that this has been done. #osm-credit (index.html) stands beside the icon meanwhile.
+  document.querySelector('.maplibregl-ctrl-attrib')?.classList.add('maplibregl-compact');
 
   // A shared link (URL hash) wins; otherwise frame the whole country.
   // index.html works the same view out for the picture it shows first.

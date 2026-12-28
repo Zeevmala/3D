@@ -258,6 +258,10 @@ reason the wide surround exists.
 (`src/interface.ts`); the credits stay, as the data's licences ask. `?` lists the keys, and Esc stops any camera flight.
 Keys are read by their place on the keyboard as well as by letter, because `H` types another letter in a Hebrew layout.
 
+**The source details open on a click.** The credits in the corner start closed behind their icon, with a short
+"© OpenStreetMap" beside it (`#osm-credit`) that never needs a click; opening the details puts it away, because they
+carry it too. Neither goes with the interface (`H`) or in an embed.
+
 **The pointer is an open cross.** `src/pointer.css` draws it: open at rest, a red centre while a tool takes clicks,
 a ring over a building. A map held by hand shows the closed hand. `ui.ts` writes only the state, on
 `#map[data-pointer]`. Touch screens and high-contrast settings keep the system's own. It loads after the first frame

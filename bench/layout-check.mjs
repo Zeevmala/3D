@@ -40,7 +40,7 @@ const measure = (page) => page.evaluate(() => {
     window: { l: 0, t: 0, r: innerWidth, b: innerHeight },
     panel: box('#panel'), button: box('#panel-toggle'),
     zoom: box('.maplibregl-ctrl-top-left .maplibregl-ctrl, .maplibregl-ctrl-top-right .maplibregl-ctrl'),
-    scale: box('.maplibregl-ctrl-scale'), credits: box('.maplibregl-ctrl-attrib'),
+    scale: box('.maplibregl-ctrl-scale'), credits: box('.maplibregl-ctrl-attrib'), osm: box('#osm-credit'), open: !!document.querySelector('.maplibregl-compact-show'),
     search: box('#search-input'), readout: box('#readout'), sign: box('#street-sign'), card: box('#tool-card'), popup: box('.maplibregl-popup'),
     title: box('#panel h1'), subtitle: box('#panel .subtitle'),
   };
@@ -64,6 +64,10 @@ async function check(lang) {
   if ((await page.evaluate(() => window.__bench.live(120000))) === null) return { problems: [`${lang}: the view never finished loading`], gaps };
   // The sign and its street names are fetched once the camera is close (ui.ts).
   await page.waitForSelector('#street-sign', { state: 'attached', timeout: 20000 });
+  // The source details open on their icon and not before; the short credit is there until they do.
+  const first = await measure(page);
+  if (first.open) problems.push(`${lang}: the source details are open before anyone asked for them`);
+  if (!first.osm) problems.push(`${lang}: no OpenStreetMap credit on screen with the source details closed`);
   const [zoom, lat, lng, bearing, pitch] = VIEWS.telaviv.hash.slice(1).split('/').map(Number);
 
   for (const size of SIZES) {
@@ -98,6 +102,7 @@ async function check(lang) {
     // On a phone the open panel covers the search box, which is put away meanwhile.
     if (!!open.search !== wide) problems.push(`${at}: the search box is ${wide ? 'missing' : 'still there'} with the panel open`);
     apart(open, 'button', 'zoom');
+    if (open.osm) problems.push(`${at}: the short credit stays beside the open source details`);
     for (const needed of ['button', 'zoom', 'scale', 'credits', 'sign']) if (!open[needed]) problems.push(`${at}: ${needed} is not on screen`);
 
     // A tool's card. On a phone the panel folds to make way for it; beside a wide window's panel the two share the screen.
@@ -109,7 +114,7 @@ async function check(lang) {
     await page.screenshot({ path: join(shots, `${lang}-${size.name}-card.png`) });
     if (wide) apart(tool, 'panel', 'card');
     else if ((await panelIs(page)) !== 'closed') problems.push(`${at}: the panel stayed open over the tool's card`);
-    for (const other of ['sign', 'zoom', 'scale', 'credits']) apart(tool, 'card', other);
+    for (const other of ['sign', 'zoom', 'scale', 'credits', 'osm']) apart(tool, 'card', other);
     apart(tool, 'card', 'search');
     for (const other of ['zoom', 'button', 'panel']) apart(tool, 'sign', other);
     if (tool.card && (tool.card.l < 0 || tool.card.r > tool.window.r)) problems.push(`${at}: the tool's card runs off the window (${JSON.stringify(tool.card)})`);
@@ -135,6 +140,7 @@ async function check(lang) {
     if (folded.panel) problems.push(`${at}: the collapsed panel is still on screen`);
     if (folded.button && folded.window.r - folded.button.r !== 12) problems.push(`${at}: the panel's button is not at the right edge (${JSON.stringify(folded.button)})`);
     for (const other of ['zoom', 'scale', 'credits', 'sign', 'search']) apart(folded, 'button', other);
+    for (const other of ['credits', 'scale', 'readout', 'sign']) apart(folded, 'osm', other);
     if (!folded.search || folded.search.r - folded.search.l < 200) problems.push(`${at}: no room for the search box (${JSON.stringify(folded.search)})`);
     apart(folded, 'search', 'zoom');
   }
