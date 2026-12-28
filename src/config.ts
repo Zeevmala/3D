@@ -9,7 +9,13 @@ import type { LngLatBoundsLike } from 'maplibre-gl';
  *   buildings.pmtiles         building, building_part, z13-14, with the fused height and its source
  */
 export const DATA_BASE = new URL('data/', document.baseURI).href;
-export const BASE_ARCHIVE = `${DATA_BASE}base.pmtiles`;
+/**
+ * The commit of the `data` branch the site was built with (pages.yml sets it), added to every data address. A new
+ * release then has new addresses, so neither a browser nor GitHub's servers can answer with a piece of the old one.
+ */
+const RELEASE = import.meta.env?.VITE_DATA_VERSION ? `?v=${import.meta.env.VITE_DATA_VERSION}` : '';
+export const BASE_ARCHIVE = `${DATA_BASE}base.pmtiles${RELEASE}`;
+export const BUILDINGS_ARCHIVE = `${DATA_BASE}buildings.pmtiles${RELEASE}`;
 /** Tile URL template of the base archive, shared by every source that reads it (see style.ts). */
 export const BASE_TILES = `pmtiles://${BASE_ARCHIVE}/{z}/{x}/{y}`;
 /** west, south, east, north. Pipeline WIDE_BBOX: land cover, water and places reach this far. */
@@ -17,7 +23,7 @@ export const WIDE_BOUNDS: [number, number, number, number] = [29.5, 26.8, 40.6, 
 /** Pipeline CONTEXT_BBOX: roads, waterways and the optional layers stay inside it. */
 export const DETAIL_BOUNDS: [number, number, number, number] = [33.95, 29.25, 36.15, 33.55];
 /** Address template of the terrain tiles: the map's DEM sources and the profile's own reader both use it. */
-export const TERRAIN_TILES = `${DATA_BASE}terrain/{z}/{x}/{y}.webp`;
+export const TERRAIN_TILES = `${DATA_BASE}terrain/{z}/{x}/{y}.webp${RELEASE}`;
 export const TERRAIN_TILE_SIZE = 512;
 export const TERRAIN_MINZOOM = 5;
 export const TERRAIN_MAXZOOM = 12;

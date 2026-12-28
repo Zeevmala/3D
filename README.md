@@ -166,6 +166,13 @@ use the population in the tiles. The Hebrew ones come from the search index, whi
 `public/sea-beyond.json` (`scripts/build-sea.py`) fills the gap, coarsely, below zoom 9. Widening the ocean in the
 pipeline would replace it.
 
+**The archives are recognised by size, and their address names the release.** GitHub Pages serves one file under several
+ETags, `"<time>-<size>"`, because its servers disagree on the time. The PMTiles reader took that for a changed file and
+gave tiles up, above all in Chrome on Windows, where it reads past the browser's cache. `src/archive.ts` compares the size
+alone. The Pages build adds the `data` branch's commit to every data address (`?v=`, `VITE_DATA_VERSION`), so a new release
+is never mixed with cached pieces of the old one. It is a query and not a folder on purpose: a page still open from before a
+release keeps working, because the old address goes on answering and the new size makes the reader start over.
+
 **Two resolutions of terrain.** Zoom 9-12 tiles cover Israel and its close surroundings; zoom 5-8
 tiles cover a much wider box so a landscape screen can show the whole country without the relief
 ending in a hard edge. Outside the detailed box the renderer asks for deeper tiles, gets a 404,

@@ -20,8 +20,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Which release of the data this build is for. It becomes part of every data address (src/config.ts).
+      - id: data
+        run: |
+          sha=$(git ls-remote origin refs/heads/data | cut -f1)
+          test -n "$sha" || { echo "::error::no data branch"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "short=${sha:0:12}" >> "$GITHUB_OUTPUT"
       - run: npm run build
         env:
+          VITE_DATA_VERSION: ${{ steps.data.outputs.short }}
           # Optional Ofek imagery: the public address of the Ofek proxy Worker (a repository variable, not a secret).
           # The Ofek key itself lives only in the Worker. Unset by default, which hides the layer.
           VITE_OFEK_TILE_URL: ${{ vars.OFEK_TILE_URL }}
@@ -30,7 +38,7 @@ jobs:
       # Map data lives on the orphan `data` branch (built by pipeline/), not in main.
       - uses: actions/checkout@v4
         with:
-          ref: data
+          ref: ${{ steps.data.outputs.sha }}
           path: dist/data
       - run: rm -rf dist/data/.git
       # The app reads data/base.pmtiles. If the data branch does not have it yet, stop here:
