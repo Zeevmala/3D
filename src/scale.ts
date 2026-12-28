@@ -32,12 +32,12 @@ export interface ScaleBar {
 }
 
 /** The bar for a given resolution: a round distance whose bar fits in `maxWidthPx`. */
-export function scaleBar(mPerPx: number, maxWidthPx: number): ScaleBar {
+export function scaleBar(mPerPx: number, maxWidthPx: number, [m, km] = ['m', 'km']): ScaleBar {
   const maxMetres = mPerPx * maxWidthPx;
   const inKm = maxMetres >= 1000;
   const distance = roundDistance(inKm ? maxMetres / 1000 : maxMetres);
   const metres = inKm ? distance * 1000 : distance;
-  return { width: Math.round(metres / mPerPx), label: `${distance} ${inKm ? 'km' : 'm'}` };
+  return { width: Math.round(metres / mPerPx), label: `${distance} ${inKm ? km : m}` };
 }
 
 /**
@@ -53,13 +53,16 @@ export class LightScaleControl implements IControl {
   private frame = 0;
   private readonly maxWidthPx: number;
 
-  constructor(maxWidthPx = 100) {
+  private readonly units?: [string, string];
+
+  /** @param units  the words for metres and kilometres */
+  constructor(maxWidthPx = 100, units?: [string, string]) {
+    this.units = units;
     this.maxWidthPx = maxWidthPx;
     // Reuse MapLibre's own classes so the bar looks like the control it replaces.
     this.container.className = 'maplibregl-ctrl maplibregl-ctrl-scale';
-    // "30 km" is written left to right in Hebrew too.
-    this.container.dir = 'ltr';
-    this.container.title = 'Scale at the map centre';
+    // The number comes first, on the side its language starts from.
+    this.container.dir = 'auto';
   }
 
   onAdd(map: MlMap): HTMLElement {
@@ -90,7 +93,7 @@ export class LightScaleControl implements IControl {
 
   private update(): void {
     if (!this.map) return;
-    const bar = scaleBar(metresPerPixel(this.map.getZoom(), this.map.getCenter().lat), this.maxWidthPx);
+    const bar = scaleBar(metresPerPixel(this.map.getZoom(), this.map.getCenter().lat), this.maxWidthPx, this.units);
     this.container.style.width = `${bar.width}px`;
     this.container.textContent = bar.label;
   }

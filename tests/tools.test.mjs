@@ -367,3 +367,56 @@ test('image export: the frame is copied inside the render event, with the credit
   assert.ok(map.getSource('measure'));
   closeCard();
 });
+
+test('measure: a line survives Esc and another tool, and only Clear empties it', async () => {
+  resetPage();
+  const map = new FakeMap();
+  const ctx = makeContext(map, modules);
+  const measure = await modules.measure();
+  measure.open(ctx);
+  ctx.clickTaker(map.clickAt(34.78, 32.08));
+  ctx.clickTaker(map.clickAt(34.79, 32.08));
+  const length = formatDistance(distance([34.78, 32.08], [34.79, 32.08]));
+  // An Esc that stopped the camera has done its work; the next one closes the card.
+  document.dispatchEvent({ type: 'keydown', key: 'Escape', defaultPrevented: true });
+  assert.ok(card());
+  document.dispatchEvent({ type: 'keydown', key: 'Escape' });
+  assert.equal(card(), null);
+  measure.open(ctx);
+  assert.ok(text(card()).includes(length));
+  (await modules.sun()).open(ctx);
+  measure.open(ctx);
+  assert.ok(text(card()).includes(length));
+  measure.open(ctx);
+  assert.ok(text(card()).includes(length), 'pressing the tool again keeps it too');
+  button('Clear').click();
+  closeCard();
+  measure.open(ctx);
+  assert.ok(!text(card()).includes(length));
+  closeCard();
+  (await modules.sun()).setSunTime(ctx, null);
+});
+
+test('sun: a time left on shows on the map, opens the card again and can be ended there', async () => {
+  resetPage();
+  const ctx = makeContext(new FakeMap(), modules);
+  const sun = await modules.sun();
+  const chip = () => document.querySelector('#sun-chip');
+  sun.setSunTime(ctx, '2026-06-21T14:30');
+  assert.match(text(chip()), /14:30 · 21\.6\.2026/);
+  chip().querySelectorAll('button')[0].click();
+  assert.ok(card() && !chip(), 'the card shows the time itself');
+  closeCard();
+  assert.ok(chip());
+  chip().querySelectorAll('button')[1].click();
+  assert.equal(chip(), null);
+  assert.equal(sun.getSunTime(), null);
+});
+
+test('tour: Esc ends it even though the same press stopped the camera', async () => {
+  resetPage();
+  const ctx = makeContext(new FakeMap(), modules);
+  (await modules.tour()).open(ctx);
+  document.dispatchEvent({ type: 'keydown', key: 'Escape', defaultPrevented: true });
+  assert.equal(card(), null);
+});

@@ -90,6 +90,17 @@ is a speed. `bench/score.mjs` says how each is measured; `-- --only <names>` run
 another build. It fails nothing: a number that must hold belongs in one of the CI checks above. Its definitions were
 written after the plan, so a first reading can differ from the plan's own "before".
 
+First reading, 28 December 2026. Before is `16d1fe2`, after is the end of stage 1.
+
+| Step | Number | Before | After |
+|---|---|---|---|
+| 1 | Jerusalem view called loaded too early | 1 of 7 runs | 0 of 9 |
+| 2 | Clicks heard from 3 drags in Explore mode | 3 | 0 |
+| 3 | Tile errors when servers disagree on the tag, read as Chrome on Windows does | 30 | 0 |
+| 4 | Screen covered on a first visit, 1280 x 720 | 23.2% | 22.1%: the side panel is still open |
+| 5 | Overlaps with a tool open, at three widths | 2 | 0 |
+| 5 | English words in Hebrew cards and popups | 18 | 0 |
+
 ## Progress
 
 Each pull request adds a column. Same commands, same machine without a graphics card, so only numbers that carry over are here.

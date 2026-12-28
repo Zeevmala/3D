@@ -30,3 +30,7 @@ test('the bar fits its maximum width and switches to km', () => {
   assert.match(country.label, / km$/);
   assert.ok(country.width <= 100);
 });
+
+test('the bar can be written in Hebrew units', () => {
+  assert.match(scaleBar(metresPerPixel(7, 31.4), 100, ['מ׳', 'ק״מ']).label, /^\d+ ק״מ$/);
+});

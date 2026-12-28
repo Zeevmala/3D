@@ -6,7 +6,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { PMTiles, Protocol } from 'pmtiles';
 import { ArchiveSource } from './archive';
 import { BASE_ARCHIVE, BUILDINGS_ARCHIVE, COUNTRY_BOUNDS, DATA_BASE, MAX_BOUNDS } from './config';
-import { applyLang, getLang, mapLocale } from './i18n';
+import { applyLang, getLang, mapLocale, t } from './i18n';
 import { initPanel, viewPadding } from './panel';
 import { smoothEdges } from './quality';
 import { LightScaleControl } from './scale';
@@ -62,7 +62,7 @@ function main(): void {
   // The zoom buttons sit opposite the panel, which is on the right whatever the language.
   map.addControl(new NavigationControl({ visualizePitch: true }), 'top-left');
   // Not MapLibre's ScaleControl: with terrain on, it reads the depth buffer back from the GPU on every move.
-  map.addControl(new LightScaleControl(), 'bottom-left');
+  map.addControl(new LightScaleControl(100, [t('metres'), t('kilometres')]), 'bottom-left');
   map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
   // The source details wait for a click on their icon. MapLibre opens them the first time it folds them, so it is told
   // that this has been done. #osm-credit (index.html) stands beside the icon meanwhile.

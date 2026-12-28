@@ -270,13 +270,15 @@ const CHECKS = {
     return n;
   } },
   park: { step: 15, what: 'Yarkon Park against the city ground, ΔE', aim: '12 or more', run: () => view('&layers=#14/32.0975/34.81/0/0', async (page) => {
+    // Ground only: a road in one of the two patches would be the difference.
+    await hide(page, 'roads-'); await hide(page, 'rail'); await settle(page);
     const rgba = await picture(page);
     // Rows come from the bottom up.
     const patch = async (lng, lat) => {
       const { x, y, w, h } = await page.evaluate((at) => { const c = map.getCanvas(); const k = c.width / c.clientWidth; const p = map.project(at); return { x: p.x * k, y: c.height - p.y * k, w: c.width, h: c.height }; }, [lng, lat]);
       return meanLab(rgba, (i) => { const n = i / 4; return Math.abs((n % w) - x) < 15 && Math.abs(Math.floor(n / w) - y) < 15 && h > 0; });
     };
-    return round(deltaE(await patch(34.8105, 32.0995), await patch(34.80, 32.087)), 1);
+    return round(deltaE(await patch(34.8155, 32.1035), await patch(34.80, 32.087)), 1);
   }) },
   numbers: { step: 16, what: 'road numbers in the northern view', aim: '8 or more', run: () => view('#8.3/32.55/35.2/0/0', async (page) => (await drawnNames(page, 'label-road')).length) },
   cliff: { step: 17, what: 'largest false step in the terrain at Mount Hermon, m', aim: 'under 5', run: () => view('#11.5/33.35/35.78/0/0', (page) => page.evaluate(async (tiles) => {

@@ -49,6 +49,14 @@ held when this file was started, each with where it is stated.
   September afternoon in the south-west; the relief stays lit from the north-west, also while the sun slider is on. A
   north-west light on buildings would put every wall seen in a north-facing view in shade. (README, "Shadows are
   pictures taken from the sun")
+- 2026-12-28: The source details start closed and open only on their icon, by the owner's instruction. A short
+  "© OpenStreetMap" stays on screen beside the icon, because OpenStreetMap asks for a credit that needs no click. (README,
+  "The source details open on a click")
+- 2026-12-28: The release of the map data is a query on the data addresses (`?v=<commit of data>`), not a folder. A folder
+  would break every page still open, or still in a browser's cache, when a release goes out. (README, "The archives are
+  recognised by size")
+- 2026-12-28: In the Hebrew interface a term of the data with no translation is left out, never shown in English.
+  `src/tools/terms.ts` holds the translations; names stay as the data has them. (`src/tools/terms.ts`)
 
 ## Open
 

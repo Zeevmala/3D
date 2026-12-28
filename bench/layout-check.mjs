@@ -41,7 +41,7 @@ const measure = (page) => page.evaluate(() => {
     panel: box('#panel'), button: box('#panel-toggle'),
     zoom: box('.maplibregl-ctrl-top-left .maplibregl-ctrl, .maplibregl-ctrl-top-right .maplibregl-ctrl'),
     scale: box('.maplibregl-ctrl-scale'), credits: box('.maplibregl-ctrl-attrib'), osm: box('#osm-credit'), open: !!document.querySelector('.maplibregl-compact-show'),
-    search: box('#search-input'), readout: box('#readout'), sign: box('#street-sign'), card: box('#tool-card'), popup: box('.maplibregl-popup'),
+    search: box('#search-input'), readout: box('#readout'), sign: box('#street-sign'), card: box('#tool-card'), chip: box('#sun-chip'), popup: box('.maplibregl-popup'),
     title: box('#panel h1'), subtitle: box('#panel .subtitle'),
   };
 });
@@ -116,8 +116,17 @@ async function check(lang) {
     else if ((await panelIs(page)) !== 'closed') problems.push(`${at}: the panel stayed open over the tool's card`);
     for (const other of ['sign', 'zoom', 'scale', 'credits', 'osm']) apart(tool, 'card', other);
     apart(tool, 'card', 'search');
-    for (const other of ['zoom', 'button', 'panel']) apart(tool, 'sign', other);
+    for (const other of ['zoom', 'button', 'panel', 'search']) apart(tool, 'sign', other);
     if (tool.card && (tool.card.l < 0 || tool.card.r > tool.window.r)) problems.push(`${at}: the tool's card runs off the window (${JSON.stringify(tool.card)})`);
+    await page.keyboard.press('Escape');
+    // The sun time stays on: it shows on the map, in nothing's way, also with another tool's card open.
+    await page.evaluate(() => document.querySelector('[data-tool="measure"]').click());
+    await page.waitForSelector('#sun-chip', { timeout: 20000 });
+    await settle(page);
+    const chip = await measure(page);
+    await page.screenshot({ path: join(shots, `${lang}-${size.name}-chip.png`) });
+    for (const other of ['search', 'zoom', 'button', 'panel', 'sign', 'card', 'scale']) apart(chip, 'chip', other);
+    for (const other of ['search', 'zoom', 'button', 'panel', 'card']) apart(chip, 'sign', other);
     await page.keyboard.press('Escape');
 
     // A click on the map just left of the open panel: the popup must open clear of it.
@@ -143,6 +152,7 @@ async function check(lang) {
     for (const other of ['credits', 'scale', 'readout', 'sign']) apart(folded, 'osm', other);
     if (!folded.search || folded.search.r - folded.search.l < 200) problems.push(`${at}: no room for the search box (${JSON.stringify(folded.search)})`);
     apart(folded, 'search', 'zoom');
+    for (const other of ['search', 'zoom', 'button', 'sign', 'readout']) apart(folded, 'chip', other);
   }
   await page.close();
 

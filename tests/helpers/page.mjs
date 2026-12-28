@@ -34,7 +34,7 @@ class Emitter {
   }
   dispatchEvent(given) {
     // A real Event (Node has the class) has a read-only target; carry its fields on a plain object instead.
-    const event = given.target === undefined ? given : { type: given.type, bubbles: given.bubbles, key: given.key, code: given.code, repeat: given.repeat, ctrlKey: given.ctrlKey, shiftKey: given.shiftKey, target: given.target ?? this, preventDefault() {} };
+    const event = given.target === undefined ? given : { type: given.type, bubbles: given.bubbles, key: given.key, code: given.code, repeat: given.repeat, ctrlKey: given.ctrlKey, shiftKey: given.shiftKey, target: given.target ?? this, preventDefault() { given.preventDefault?.(); } };
     event.target ??= this;
     for (const l of [...(this.listeners.get(event.type) ?? [])]) {
       if (l.once) this.removeEventListener(event.type, l.fn);

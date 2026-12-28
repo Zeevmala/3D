@@ -125,7 +125,13 @@ export function startInterface(ctx: ToolContext): void {
   document.addEventListener('keydown', (e) => {
     if (document.getElementById('key-sheet')) return;
     // Also from inside the search box: whatever has the focus, Esc must halt a moving map.
-    if (e.key === 'Escape') { if (map.isMoving()) map.stop(); return; }
+    if (e.key === 'Escape') {
+      if (!map.isMoving()) return;
+      map.stop();
+      // Tells the open card that this press has done its work (tools/card.ts).
+      e.preventDefault();
+      return;
+    }
     if (e.repeat || isTyping(e)) return;
     // By place on the keyboard as well as by letter: with a Hebrew layout the H key types another letter.
     if (e.code === 'KeyH' || e.key === 'h') setBare(!isBare());
@@ -133,5 +139,6 @@ export function startInterface(ctx: ToolContext): void {
     else if (e.code === 'KeyE' || e.key === 'e') toggleExplore();
     else return;
     e.preventDefault();
-  });
+    // Before every other listener, whichever was added first.
+  }, { capture: true });
 }

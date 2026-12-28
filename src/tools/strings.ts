@@ -94,4 +94,10 @@ const STRINGS = {
 } as const;
 
 export type ToolString = keyof typeof STRINGS;
+/** For formatDistance and formatArea (geodesy.ts). */
+export const units = () => (getLang() === 'he' ? { m: 'מ׳', km: 'ק״מ', m2: 'מ״ר', km2: 'קמ״ר', dunam: 'דונם' } : undefined);
+/** The eight points of the compass, clockwise from north. */
+export const compass = (): string[] => (getLang() === 'he'
+  ? ['צפון', 'צפון־מזרח', 'מזרח', 'דרום־מזרח', 'דרום', 'דרום־מערב', 'מערב', 'צפון־מערב']
+  : ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']);
 export const tt = (key: ToolString): string => STRINGS[key][getLang()];

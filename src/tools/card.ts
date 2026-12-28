@@ -30,10 +30,13 @@ export interface Card {
   close(): void;
 }
 
-let current: { root: HTMLElement; onClose?: () => void } | null = null;
+let current: { root: HTMLElement; onClose?: () => void; flies: boolean } | null = null;
 
 function onKey(e: KeyboardEvent): void {
-  if (e.key === 'Escape' && current) closeCard();
+  if (e.key !== 'Escape' || !current) return;
+  // One press, one thing: this Esc has stopped the camera (interface.ts), or is closing the key sheet.
+  if ((e.defaultPrevented && !current.flies) || document.querySelector('dialog[open]')) return;
+  closeCard();
 }
 
 export function closeCard(): void {
@@ -60,8 +63,9 @@ export function foldCredits(): void {
  * the map visible on a phone.
  *
  * @param onClose  runs when the card closes for any reason; the tool removes its map layers there
+ * @param flies    the card belongs to a camera flight, and goes when Esc stops it
  */
-export function openCard(title: string, onClose?: () => void): Card {
+export function openCard(title: string, onClose?: () => void, flies = false): Card {
   closeCard();
   const body = el('div', { class: 'tool-body' });
   const closeButton = el('button', { type: 'button', class: 'tool-close', ariaLabel: tt('close'), textContent: '×' });
@@ -70,7 +74,7 @@ export function openCard(title: string, onClose?: () => void): Card {
   document.addEventListener('keydown', onKey);
   foldCredits();
   document.body.append(root);
-  current = { root, onClose };
+  current = { root, onClose, flies };
   return { body, close: closeCard };
 }
 

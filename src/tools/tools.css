@@ -58,9 +58,17 @@
 .info-popup dd { margin: 0; }
 .info-popup ul { margin: 6px 0 0; padding: 6px 0 0; list-style: none; border-block-start: 1px solid var(--line); }
 
-/* The card stands where the street sign does, so while a card is open the sign moves to the top of the map. */
+/* The card stands where the street sign does, so while a card is open the sign moves to the top of the map, under the search box. */
 /* Narrower there, to stay between the zoom buttons on the left and the panel's button on the right. */
-body:has(#tool-card) #street-sign { inset-block: 12px auto; max-width: calc(100vw - 120px - var(--ps)); }
+body:has(#tool-card) #street-sign { inset-block: calc(24px + var(--key)) auto; max-width: calc(100vw - 120px - var(--ps)); }
+
+/* The sun time in force, under the search box. The sign, when it is up there too, goes one row further down. */
+#sun-chip { position: fixed; top: calc(24px + var(--key)); left: calc(20px + var(--key)); z-index: 1; display: flex; background: var(--paper); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 2px 10px rgba(42, 38, 34, 0.18); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+#sun-chip button { min-width: 32px; min-height: 32px; padding: 0 10px; background: none; border: 0; border-radius: 999px; }
+#sun-chip button:hover { color: var(--accent); }
+:is(.bare, .embed) #sun-chip { display: none; }
+body:has(#sun-chip):has(#tool-card) #street-sign, body:has(#sun-chip) .tool-toast { inset-block-start: calc(34px + 2 * var(--key)); }
+@media (pointer: coarse) { #sun-chip button { min-width: 44px; min-height: 44px; } }
 
 @media (max-width: 640px) {
   #tool-card { inset-block-end: 40px; max-height: 46dvh; }

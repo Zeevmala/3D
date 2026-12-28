@@ -41,7 +41,7 @@ export function open(ctx: ToolContext): void {
   const onMoveStart = (e: object): void => {
     if (!('tour' in e)) end(false);
   };
-  const card = openCard(tt('tourTitle'), stop);
+  const card = openCard(tt('tourTitle'), stop, true);
 
   const dwell = (): void => {
     if (!running) return;

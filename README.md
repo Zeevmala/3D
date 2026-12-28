@@ -39,9 +39,9 @@ them is in the startup budget; only the buttons are.
 |---|---|---|
 | Click-for-info | Click the map: ground elevation, coordinates, the building's height and its source, and the road, stream, land cover or optional-layer feature under the click. | One feature query per click, on layers that are switched on, in a 10 px box. Nothing is fetched. |
 | Search | Place names in Hebrew and English, in a box on the map that stays when the panel is folded. | `public/search-index.json` (about 80 KB compressed), fetched when the box first gets focus. No geocoder, so no street addresses. |
-| Measure & profile | Click to draw a line: geodesic length; click the first point to close it: area in m², dunam and km²; an elevation profile with lowest, highest, climb and descent. | Length by Vincenty's formula on WGS84, area on the authalic sphere. Heights are read from the terrain tiles themselves (`src/tools/dem.ts`), which come from the browser's cache when the map has drawn them. |
+| Measure & profile | Click to draw a line: geodesic length; click the first point to close it: area in m², dunam and km²; an elevation profile with lowest, highest, climb and descent. Closing the card keeps the line for the next time; Clear empties it. | Length by Vincenty's formula on WGS84, area on the authalic sphere. Heights are read from the terrain tiles themselves (`src/tools/dem.ts`), which come from the browser's cache when the map has drawn them. |
 | Import track | A GPX or GeoJSON file is drawn on the terrain and gets the same length and profile. | Read in the browser. The file is not uploaded anywhere. |
-| Sun | A date and an hour turn the sky and the light on the buildings to the sun's direction. From zoom 15 buildings cast shadows. The relief keeps its lamp in the north-west, because shading lit from the south reads inside out. | NOAA's solar position equations, for the centre of the view, in Israel time. A shadow is as long as its building's height is right, and most heights are the 9 m default. Hills cast none. |
+| Sun | A date and an hour turn the sky and the light on the buildings to the sun's direction. From zoom 15 buildings cast shadows. A time left on shows under the search box, with a button that ends it. The relief keeps its lamp in the north-west, because shading lit from the south reads inside out. | NOAA's solar position equations, for the centre of the view, in Israel time. A shadow is as long as its building's height is right, and most heights are the 9 m default. Hills cast none. |
 | Explore | One button or `E`. A left or one-finger drag turns and tilts around a ring on the ground, a right drag slides it, `W A S D` glide it, the wheel zooms to it; on a phone two thumb pads do the same. A click on a building opens its details and flies the ring there. | The map's own camera, see below. |
 | Tour | The camera flies through the preset views; any touch of the map stops it. | `PRESETS` in `src/config.ts`. |
 | Share | A link to the view, a share sheet where the device has one, and an `<iframe>` snippet. | The address itself, see below. |
@@ -255,7 +255,7 @@ box around a tall, narrow country stops a wide screen from zooming out far enoug
 reason the wide surround exists.
 
 **The interface can be hidden whole.** `H` or the crossed eye under the zoom buttons sets the class `bare` on `<html>`
-(`src/interface.ts`); the credits stay, as the data's licences ask. `?` lists the keys, and Esc stops any camera flight.
+(`src/interface.ts`); the credits stay, as the data's licences ask. `?` lists the keys. Esc does one thing a press: it stops a camera flight, or else closes what is open.
 Keys are read by their place on the keyboard as well as by letter, because `H` types another letter in a Hebrew layout.
 
 **The source details open on a click.** The credits in the corner start closed behind their icon, with a short
