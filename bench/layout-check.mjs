@@ -228,7 +228,9 @@ async function explore() {
 // `-- --only panel` or `-- --only explore` runs half of it.
 const only = process.argv[process.argv.indexOf('--only') + 1];
 const results = [];
-if (only !== 'explore') results.push(...(await Promise.all(['en', 'he'].map(check))));
+// One language after the other, as in the render check: side by side they share one processor, and on a slow runner a
+// screenshot waited out its 30 seconds behind the other page's frames.
+if (only !== 'explore') for (const lang of ['en', 'he']) results.push(await check(lang));
 if (only !== 'panel') results.push(await explore());
 await browser.close();
 server.close();
