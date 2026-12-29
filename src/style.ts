@@ -20,9 +20,12 @@ const FONT_BOLD = ['Rubik SemiBold'];
 
 /** Layer ids toggled from the UI. */
 export const BUILDING_LAYERS = ['buildings-flat', 'buildings-3d', 'building-parts-3d'];
-export const LABEL_LAYERS = ['label-hood', 'label-village', 'label-town', 'label-city-small', 'label-city-mid', 'label-city', 'label-water'];
-/** Place names of the Hebrew interface; empty until places-he.ts fills it. */
-export const HEBREW_PLACES_SOURCE = 'places-he';
+export const LABEL_LAYERS = ['label-hood', 'label-road', 'label-park', 'label-village', 'label-peak', 'label-town', 'label-landmark', 'label-city-small', 'label-city-mid', 'label-city', 'label-water'];
+/** Pictures the style names and icons.ts draws: the line under a summit's name, and the plate of a road number. */
+export const LEADER_ICON = 'leader';
+export const PLATE_ICON = 'plate';
+/** Height of the leader line, CSS pixels. */
+export const LEADER_PX = 20;
 export const QUERYABLE_BUILDING_LAYERS = ['buildings-3d', 'building-parts-3d'];
 /** Lowest label layer; buildings are inserted just below it. */
 export const FIRST_LABEL_LAYER = 'label-hood';
@@ -68,6 +71,8 @@ const WATER = '#b4d7f0';
 const WATER_LINE = '#6fa9cf';
 const INK = '#262d33';
 const WATER_INK = '#03507d';
+const PARK = '#b3d9a5';
+const PARK_INK = '#2f5a35';
 
 /** True when the pipeline found a height for the building from any source (see pipeline/06_fuse_heights.py). */
 const hasMeasuredHeight: ExpressionSpecification = ['any', ['has', 'height'], ['has', 'num_floors']];
@@ -107,57 +112,101 @@ function fontFaces(weight: 400 | 600) {
 /** Countries whose cities step back one tier, so that this map's own places lead. */
 const AROUND = ['CY', 'EG', 'IQ', 'JO', 'LB', 'SA', 'SY'];
 
+/** The tiles name everything twice; a thing with no Hebrew name keeps its English one, but not the other way round. */
+const nameIn = (lang: Lang): ExpressionSpecification => (lang === 'he' ? ['coalesce', ['get', 'name_he'], ['get', 'name']] : ['get', 'name']);
+const isNamedIn = (lang: Lang): ExpressionSpecification => (lang === 'he' ? ['any', ['has', 'name_he'], ['has', 'name']] : ['has', 'name']);
+
 /**
- * Place names, least prominent first. English ones come from the base tiles; Hebrew ones from the search index
- * (places-he.ts), whose `kind` is 0 city, 1 town, 2 village, 3 smaller locality, 4 neighbourhood and whose `rank`
- * counts from the most prominent place; places of the wide surround come last in it (FAR).
+ * Names, least prominent first; a later layer takes the room it needs before an earlier one. Both languages read the
+ * same features through the same filters, so a place has one rank, whatever it is called.
  *
  * Rank shows in size and weight alone, by population where it is known: OpenStreetMap calls Ashdod, 250,000 people,
  * a town, and Sakib, a village, a city.
  */
 function placeLabels(lang: Lang): LayerSpecification[] {
-  const hebrew = lang === 'he';
-  const FAR = 4639;
   type Sizes = [zoom: number, px: number][];
-  const layer = (id: string, tiles: ExpressionSpecification, index: ExpressionSpecification, font: string[], sizes: Sizes, spacing = 0): LayerSpecification => ({
-    id, type: 'symbol', minzoom: sizes[0][0], filter: hebrew ? index : tiles,
-    ...(hebrew ? { source: HEBREW_PLACES_SOURCE } : { source: 'base12', 'source-layer': 'places' }),
+  const halo = (sizes: Sizes, colour = INK) => ({
+    'text-color': colour,
+    'text-halo-color': PAPER,
+    'text-halo-width': ['interpolate', ['linear'], ['zoom'], ...sizes.flatMap(([z, px]) => [z, px / 8])] as ExpressionSpecification,
+    'text-halo-blur': 0.3,
+  });
+  const people: ExpressionSpecification = ['to-number', ['get', 'population'], 0];
+  const layer = (id: string, filter: ExpressionSpecification, font: string[], sizes: Sizes, spacing = 0): LayerSpecification => ({
+    id, type: 'symbol', minzoom: sizes[0][0], filter: ['all', isNamedIn(lang), filter], source: 'base12', 'source-layer': 'places',
     layout: {
-      'text-field': ['get', hebrew ? 'name_he' : 'name'],
+      'text-field': nameIn(lang),
       'text-font': font,
       'text-size': ['interpolate', ['linear'], ['zoom'], ...sizes.flat()],
       'text-letter-spacing': spacing,
       'text-max-width': 8,
       'text-padding': 4,
-      'symbol-sort-key': hebrew ? ['get', 'rank'] : ['-', 0, ['to-number', ['get', 'population'], 0]],
+      'symbol-sort-key': ['-', 0, people],
     },
-    paint: {
-      'text-color': INK,
-      'text-halo-color': PAPER,
-      'text-halo-width': ['interpolate', ['linear'], ['zoom'], ...sizes.flatMap(([z, px]) => [z, px / 8])],
-      'text-halo-blur': 0.3,
-    },
+    paint: halo(sizes),
   } as LayerSpecification);
-  const people: ExpressionSpecification = ['to-number', ['get', 'population'], 0];
   const near: ExpressionSpecification = ['!', ['in', ['get', 'country'], ['literal', AROUND]]];
-  const kind = (v: number): ExpressionSpecification => ['==', ['get', 'kind'], v];
-  const rank = (from: number, to: number): ExpressionSpecification => ['all', ['>=', ['get', 'rank'], from], ['<', ['get', 'rank'], to]];
   const isClass = (v: string): ExpressionSpecification => ['==', ['get', 'class'], v];
   const locality = (...rest: ExpressionSpecification[]): ExpressionSpecification => ['all', ['==', ['get', 'subtype'], 'locality'], ...rest];
 
   // Each place falls into the first tier it fits, from the largest down.
   const largest: ExpressionSpecification = ['any', ['all', near, ['>=', people, 400000]], ['>=', people, 2500000]];
   const large: ExpressionSpecification = ['any', ['all', near, ['>=', people, 100000]], ['>=', people, 400000]];
-  const largestHe: ExpressionSpecification = ['any', ['all', kind(0), rank(0, 4)], ['all', kind(0), rank(FAR, FAR + 1)]];
-  const largeHe: ExpressionSpecification = ['any', ['all', kind(0), rank(4, 11)], ['all', kind(0), rank(FAR + 1, FAR + 14)], ['all', kind(1), rank(0, 45)]];
   const other = (...tiers: ExpressionSpecification[]): ExpressionSpecification => ['!', ['any', ...tiers]];
+
+  /** Summits and craters: the name and the height above it on a line that ends at the spot. */
+  const summit = (id: string, filter: ExpressionSpecification, font: string[], sizes: Sizes): LayerSpecification => ({
+    id, type: 'symbol', minzoom: sizes[0][0], filter: ['all', isNamedIn(lang), filter], source: 'base12', 'source-layer': 'landmarks',
+    layout: {
+      'text-field': ['case', ['has', 'ele'],
+        ['format', nameIn(lang), {}, '\n', {}, ['concat', ['to-string', ['get', 'ele']], lang === 'he' ? ' מ׳' : ' m'], { 'font-scale': 0.85 }],
+        ['format', nameIn(lang), {}]],
+      'text-font': font,
+      'text-size': ['interpolate', ['linear'], ['zoom'], ...sizes.flat()],
+      'text-max-width': 8,
+      'text-padding': 4,
+      'text-line-height': 1.1,
+      'text-anchor': 'bottom',
+      // In ems, so that the name rests on the line at every size.
+      'text-offset': ['interpolate', ['linear'], ['zoom'], ...sizes.flatMap(([z, px]) => [z, ['literal', [0, -LEADER_PX / px]]])],
+      'icon-image': LEADER_ICON,
+      'icon-anchor': 'bottom',
+      'symbol-sort-key': ['-', ['*', 10000, ['get', 'rank']], ['to-number', ['get', 'ele'], 0]],
+    },
+    paint: halo(sizes),
+  } as LayerSpecification);
+  const rank: ExpressionSpecification = ['get', 'rank'];
   return [
-    layer('label-hood', ['in', ['get', 'subtype'], ['literal', ['neighborhood', 'macrohood']]], kind(4), FONT, [[13, 11], [16, 13]], 0.06),
-    layer('label-village', locality(['in', ['get', 'class'], ['literal', ['village', 'hamlet']]], other(largest, large)), ['in', ['get', 'kind'], ['literal', [2, 3]]], FONT, [[11, 11], [14, 13]]),
-    layer('label-town', locality(['any', isClass('town'), ['all', isClass('city'), ['<', people, 20000]]], other(largest, large)), ['any', ['all', kind(1), other(largeHe)], ['all', kind(0), rank(14, 22)]], FONT, [[9, 11.5], [14, 15]]),
-    layer('label-city-small', locality(isClass('city'), ['>=', people, 20000], other(largest, large)), ['all', kind(0), other(largestHe, largeHe, rank(14, 22))], FONT_BOLD, [[8, 11], [12, 14], [14, 16]]),
-    layer('label-city-mid', locality(large, other(largest)), largeHe, FONT_BOLD, [[6.5, 12], [10, 15], [14, 19]]),
-    layer('label-city', locality(largest), largestHe, FONT_BOLD, [[5, 13], [8, 17], [12, 22]]),
+    layer('label-hood', ['in', ['get', 'subtype'], ['literal', ['neighborhood', 'macrohood']]], FONT, [[13, 11], [16, 13]], 0.06),
+    {
+      id: 'label-road', type: 'symbol', source: 'base12', 'source-layer': 'road_refs', minzoom: 7.5,
+      layout: {
+        'text-field': ['get', 'ref'], 'text-font': FONT_BOLD, 'text-size': ['interpolate', ['linear'], ['zoom'], 8, 9.5, 13, 11.5],
+        'symbol-placement': 'line', 'symbol-spacing': 320, 'text-padding': 12,
+        'text-rotation-alignment': 'viewport', 'text-pitch-alignment': 'viewport',
+        'icon-image': PLATE_ICON, 'icon-text-fit': 'both', 'icon-text-fit-padding': [1.5, 3.5, 1.5, 3.5],
+        'icon-rotation-alignment': 'viewport', 'icon-pitch-alignment': 'viewport',
+        'symbol-sort-key': ['match', ['get', 'class'], 'motorway', 0, 'trunk', 1, 2],
+      },
+      paint: { 'text-color': INK },
+    },
+    {
+      // City parks by name from zoom 13, reserves by their size; the green of the letters is a plant's, as is the fill.
+      id: 'label-park', type: 'symbol', source: 'base12', 'source-layer': 'park_names', minzoom: 10,
+      filter: ['all', isNamedIn(lang), ['any', ['==', ['get', 'kind'], 'reserve'], ['>=', ['zoom'], 13]]],
+      layout: {
+        'text-field': nameIn(lang), 'text-font': FONT, 'text-size': ['interpolate', ['linear'], ['zoom'], 10, 11, 15, 13],
+        'text-max-width': 7, 'text-padding': 8, 'symbol-sort-key': ['-', 0, ['get', 'ha']],
+      },
+      paint: halo([[10, 11], [15, 13]], PARK_INK),
+    },
+    layer('label-village', locality(['in', ['get', 'class'], ['literal', ['village', 'hamlet']]], other(largest, large)), FONT, [[11, 11], [14, 13]]),
+    summit('label-peak', ['any', ['==', rank, 1], ['all', ['==', rank, 2], ['>=', ['zoom'], 13]]], FONT, [[11, 11], [15, 12.5]]),
+    layer('label-town', locality(['any', isClass('town'), ['all', isClass('city'), ['<', people, 20000]]], other(largest, large)), FONT, [[9, 11.5], [14, 15]]),
+    summit('label-landmark', ['==', rank, 0], FONT_BOLD, [[8.5, 11], [12, 13], [15, 14.5]]),
+    layer('label-city-small', locality(isClass('city'), ['>=', people, 20000], other(largest, large)), FONT_BOLD, [[8, 11], [12, 14], [14, 16]]),
+    layer('label-city-mid', locality(large, other(largest)), FONT_BOLD, [[6.5, 12], [10, 15], [14, 19]]),
+    layer('label-city', locality(largest), FONT_BOLD, [[5, 13], [8, 17], [12, 22]]),
     {
       id: 'label-water', type: 'symbol', source: 'water-names',
       filter: ['>=', ['zoom'], ['get', 'from']],
@@ -279,7 +328,6 @@ export function buildStyle(lang: Lang = 'en'): StyleSpecification {
       base9: { type: 'vector', tiles: [BASE_TILES], minzoom: 5, maxzoom: 9, bounds: WIDE_BOUNDS, attribution: overtureAttribution },
       base12: { type: 'vector', tiles: [BASE_TILES], minzoom: 5, maxzoom: 12, bounds: WIDE_BOUNDS },
       base14: { type: 'vector', tiles: [BASE_TILES], minzoom: 6, maxzoom: 14, bounds: DETAIL_BOUNDS },
-      ...(lang === 'he' ? { [HEBREW_PLACES_SOURCE]: { type: 'geojson' as const, data: { type: 'FeatureCollection' as const, features: [] } } } : {}),
       // buildings: added by buildings.ts once the map nears zoom 13, so the national view skips its header fetch.
       // Optional aerial photography; absent unless the build was given the service URL.
       ...(OFEK_ENABLED ? { [OFEK_SOURCE_ID]: ofekSource() } : {}),
@@ -341,6 +389,15 @@ export function buildStyle(lang: Lang = 'en'): StyleSpecification {
       },
       // Hidden until the imagery toggle; it covers everything below it, so it sits just above the relief.
       ...(OFEK_ENABLED ? [ofekLayer()] : []),
+      {
+        // City parks. A reserve gets a name and no fill: most are desert, and green here means plants.
+        id: 'parks',
+        type: 'fill',
+        source: 'base12',
+        'source-layer': 'parks',
+        minzoom: 10,
+        paint: { 'fill-color': PARK, 'fill-antialias': false, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 10, 0, 12, 0.85] },
+      },
       {
         // Canals and streams, and the wadis that run only after rain, dashed and fainter. Under the water areas, so
         // that no line crosses a lake.

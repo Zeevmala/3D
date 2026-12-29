@@ -71,6 +71,13 @@ jobs:
             export PUBLISH="trails,moag,tlv"
           fi
           pipeline/build_data.sh
+      # OpenStreetMap's server refuses some networks. Someone building there can take the numbers from here.
+      - name: Keep the road numbers
+        uses: actions/upload-artifact@v4
+        with:
+          name: road-refs
+          path: data-work/overture/road_refs.geojsonl
+          retention-days: 7
       - name: Keep the result for staging
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4

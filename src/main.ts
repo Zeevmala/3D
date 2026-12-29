@@ -6,6 +6,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { PMTiles, Protocol } from 'pmtiles';
 import { ArchiveSource } from './archive';
 import { BASE_ARCHIVE, BUILDINGS_ARCHIVE, COUNTRY_BOUNDS, DATA_BASE, MAX_BOUNDS } from './config';
+import { provideIcons } from './icons';
 import { applyLang, getLang, mapLocale, t } from './i18n';
 import { initPanel, viewPadding } from './panel';
 import { smoothEdges } from './quality';
@@ -58,6 +59,8 @@ function main(): void {
     pixelRatio: pixelRatio(),
     canvasContextAttributes: { antialias: smoothEdges(settings.quality, devicePixelRatio) },
   });
+
+  provideIcons(map);
 
   // The zoom buttons sit opposite the panel, which is on the right whatever the language.
   map.addControl(new NavigationControl({ visualizePitch: true }), 'top-left');

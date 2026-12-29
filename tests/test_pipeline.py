@@ -30,6 +30,7 @@ trails = load("05_marked_trails.py")
 fusion = load("06_fuse_heights.py")
 build_report = load("build_report.py")
 search = load("08_search_index.py")
+names = load("10_names.py")
 
 import numpy as np  # noqa: E402
 from shapely.geometry import box, mapping, shape  # noqa: E402
@@ -363,6 +364,51 @@ class SearchIndex(unittest.TestCase):
             self.division("x", subtype="country"),
         ]
         self.assertEqual([p[1] for p in search.build(rows)], ["City A", "City B", "Town", "Village", "Amman"])
+
+
+class NamesOnTheGround(unittest.TestCase):
+    def named(self, he=None, en=None, **row):
+        common = [(k, v) for k, v in (("he", he), ("en", en)) if v]
+        return {"names": {"primary": he or en, "common": common}, "class": "peak", **row}
+
+    def test_a_height_is_shown_only_where_the_ground_agrees(self):
+        peak = self.named("הר אביטל", "1204 Mt. Avital", elevation=1204, wikidata="Q1")
+        self.assertEqual(names.landmark(dict(peak), lambda: 1199.0)["ele"], 1204)
+        self.assertIsNone(names.landmark(dict(peak), lambda: 900.0)["ele"])
+        self.assertIsNone(names.landmark(self.named("הר"), lambda: 900.0)["ele"])  # never guessed from the ground
+        self.assertEqual(names.landmark(dict(peak), lambda: 1199.0)["name"], "Mt. Avital")
+
+    def test_masada_stands_above_the_sea_by_63_metres(self):
+        got = names.landmark(self.named("מצדה", "Masada", elevation=63, wikidata="Q26768870"), lambda: 55.0)
+        self.assertEqual((got["name"], got["ele"], got["rank"]), ("Masada", 63, 0))
+
+    def test_only_a_makhtesh_among_valleys_is_a_landmark(self):
+        crater = names.landmark(self.named("מכתש רמון", "Ramon Crater", **{"class": "valley"}), lambda: 0.0)
+        self.assertEqual((crater["name"], crater["kind"], crater["rank"]), ("Makhtesh Ramon", "crater", 0))
+        self.assertIsNone(names.landmark(self.named("בקעת ארבל", **{"class": "valley"}), lambda: 0.0))
+
+    def test_a_road_takes_the_number_of_its_ways(self):
+        osm = lambda i: {"dataset": "OpenStreetMap", "record_id": f"w{i}@4"}
+        refs = {1: "90", 2: "90;1", 3: "71", 4: "Old road"}
+        self.assertEqual(names.number_of([osm(1), osm(2)], refs), "90")
+        self.assertIsNone(names.number_of([osm(1), osm(3)], refs))  # two numbers: no claim
+        self.assertIsNone(names.number_of([osm(4), osm(9)], refs))
+        self.assertEqual(names.road_number("M51"), "M51")
+
+    def test_parks_are_named_by_size_and_a_reserve_once(self):
+        park = self.named("פארק", "Park", **{"class": "park"})
+        self.assertIsNone(names.park_name(park, 2))
+        self.assertEqual(names.park_name(park, 20)["kind"], "park")
+        reserve = self.named("שמורת טבע הר מירון", **{"class": "nature_reserve"})
+        self.assertEqual(names.park_name(reserve, 8493)["_minzoom"], 10)
+        self.assertIsNone(names.park_name(self.named("שמורת טבע הר מירון הרחבה 4", **{"class": "nature_reserve"}), 900))
+        two = [(names.park_name(reserve, ha), ha) for ha in (300, 8493)]
+        self.assertEqual([g for _, g in names.one_per_name(two)], [8493])
+
+    def test_a_place_carries_both_names_and_needs_only_one(self):
+        row = self.named("סביון", subtype="locality", bbox={"xmin": 34.87, "ymin": 32.04}, **{"class": "town"})
+        got = names.overture.place_props(row)
+        self.assertEqual((got["name"], got["name_he"]), (None, "סביון"))
 
 
 class ArchiveHeader(unittest.TestCase):

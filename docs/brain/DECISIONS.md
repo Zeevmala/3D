@@ -64,6 +64,14 @@ held when this file was started, each with where it is stated.
   owner accepted five startup files instead of four and 31 requests on the opening view instead of 30, for a startup
   limit of 360 KB instead of 472. Its MLT tile decoder stays in, though our tiles do not use it (about 17 KB). (README,
   "MapLibre is built from its source")
+- 2026-12-29: Summits, craters and parks come from the pinned Overture release, by the owner's yes. Road numbers were to come
+  from it too, but it has seven for the whole area, so they are read from OpenStreetMap by way id, through the Overpass
+  server the trails already use. (README, "Road numbers come from OpenStreetMap by way id")
+- 2026-12-29: Both languages draw the same places from the tiles, in one ranking. The Hebrew names no longer come from the
+  search index, which serves the search box alone. (README, "Names are ranked by population")
+- 2026-12-29: Where the survey ends on land it is blended into SRTM, never the other way round, because the survey's own edge
+  is the side that is wrong. The Golan block is moved 134 m east and 73 m north when the build measures that it is
+  displaced. (README, "The survey gives way at its own edge")
 
 ## Open
 

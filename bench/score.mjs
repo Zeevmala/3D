@@ -256,19 +256,19 @@ const CHECKS = {
     const tiers = (lang) => buildStyle(lang).layers.filter((l) => /^label-(city|town|village)/.test(l.id)).map((l) => ({ id: l.id, test: featureFilter(l.filter, 'filter') }));
     const tierOf = (list, type, properties) => list.find((t) => t.test.filter({ zoom: 14 }, { type, properties }))?.id ?? 'none';
     const [english, hebrew] = [tiers('en'), tiers('he')];
+    // Both languages draw the same features of the tiles, so each place is asked for its tier twice.
     const box = [34.2, 29.45, 35.9, 33.35];
-    const byName = new Map();
-    JSON.parse(readFileSync(join(ROOT, 'public/search-index.json'), 'utf8')).places.forEach(([, name, lng, lat, kind], rank) => { if (kind < 4) byName.set(name, [...(byName.get(name) ?? []), { lng, lat, tier: tierOf(hebrew, 1, { kind, rank }) }]); });
     const seen = new Set();
     let n = 0;
     for await (const f of features('base.pmtiles', 'places', tilesIn(box, 12))) {
-      const { name, subtype } = f.properties;
+      const { name, name_he: hebrewName, subtype } = f.properties;
       const [lng, lat] = f.geometry.coordinates;
-      if (subtype !== 'locality' || lng < box[0] || lng > box[2] || lat < box[1] || lat > box[3] || seen.has(`${name}${lng.toFixed(2)}`)) continue;
-      seen.add(`${name}${lng.toFixed(2)}`);
-      const twin = byName.get(name)?.find((p) => Math.hypot(p.lng - lng, p.lat - lat) < 0.03);
-      if (twin && twin.tier !== tierOf(english, 1, f.properties)) n++;
+      const key = `${name}${lng.toFixed(2)}`;
+      if (subtype !== 'locality' || !name || !hebrewName || lng < box[0] || lng > box[2] || lat < box[1] || lat > box[3] || seen.has(key)) continue;
+      seen.add(key);
+      if (tierOf(hebrew, 1, f.properties) !== tierOf(english, 1, f.properties)) n++;
     }
+    if (!seen.size) throw new Error('no place in the data has both names: the data is older than the style');
     return n;
   } },
   park: { step: 15, what: 'Yarkon Park against the city ground, ΔE', aim: '12 or more', run: () => view('&layers=#14/32.0975/34.81/0/0', async (page) => {

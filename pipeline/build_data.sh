@@ -35,6 +35,7 @@ declare -A TITLE=(
 
 if [[ "${SKIP_EXTRACT:-}" != "1" ]]; then
   python 01_overture_extract.py
+  python 10_names.py
 fi
 
 say "## Sources"

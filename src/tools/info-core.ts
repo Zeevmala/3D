@@ -23,6 +23,7 @@ const text = (value: unknown): string => (typeof value === 'string' ? value.trim
 /** The map's layers that click-for-info reads, topmost first. Building layers are handled apart: they get the full card. */
 export const INFO_LAYERS = [
   'label-city', 'label-city-mid', 'label-city-small', 'label-town', 'label-village', 'label-hood',
+  'label-landmark', 'label-peak', 'label-park', 'label-road',
   'trails', 'bike-tracks', 'roads-major', 'roads-minor', 'rail',
   'sub-basins-area', 'forest-reserves', 'rivers', 'waterways', 'water', 'land-cover',
 ];
@@ -30,6 +31,7 @@ export const INFO_LAYERS = [
 /** One line for a feature of one of INFO_LAYERS, or null when there is nothing worth saying. */
 export function describeFeature(layerId: string, props: Props, lang: Lang = 'en'): InfoLine | null {
   const words = (value: unknown): string => term(text(value), lang);
+  const name = (lang === 'he' && text(props.name_he)) || text(props.name);
   switch (layerId) {
     case 'label-city':
     case 'label-city-mid':
@@ -37,7 +39,14 @@ export function describeFeature(layerId: string, props: Props, lang: Lang = 'en'
     case 'label-village':
     case 'label-town':
     case 'label-hood':
-      return text(props.name) ? { label: 'place', value: text(props.name) } : null;
+      return name ? { label: 'place', value: name } : null;
+    case 'label-landmark':
+    case 'label-peak':
+      return { label: props.kind === 'crater' ? 'crater' : 'summit', value: name };
+    case 'label-park':
+      return { label: props.kind === 'reserve' ? 'reserve' : 'park', value: name };
+    case 'label-road':
+      return { label: 'road', value: text(props.ref) };
     case 'trails':
       return { label: 'trail', value: [text(props.name), markColour(text(props.colour), lang)].filter(Boolean).join(', ') };
     case 'bike-tracks':
