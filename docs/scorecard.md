@@ -100,6 +100,7 @@ First reading, 28 December 2026. Before is `16d1fe2`, after is the end of stage 
 | 4 | Screen covered on a first visit, 1280 x 720 | 23.2% | 22.1% with the side panel open; 2.3% since it starts folded (29 December) |
 | 5 | Overlaps with a tool open, at three widths | 2 | 0 |
 | 5 | English words in Hebrew cards and popups | 18 | 0 |
+| 11 | Startup code | 471.7 KB in 4 files (`131d4af`) | 351.0 KB in 5 files (29 December) |
 
 ## Progress
 
