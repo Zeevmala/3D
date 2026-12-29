@@ -65,7 +65,7 @@ held when this file was started, each with where it is stated.
   limit of 360 KB instead of 472. Its MLT tile decoder stays in, though our tiles do not use it (about 17 KB). (README,
   "MapLibre is built from its source")
 - 2026-12-29: The picture check compares a change with the commit it goes onto, both drawn on the same machine, and keeps
-  no reference pictures in the repository. Another version of Chrome draws the same page slightly differently, so stored
+  no reference pictures in the repository. Another version of Chrome may draw the same page slightly differently, so stored
   pictures would need a tolerance that hides a shifted tint. A view that is meant to change is named in
   `bench/picture-changes.json`. (`docs/scorecard.md`, "Did a view change?")
 

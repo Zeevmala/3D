@@ -5,7 +5,7 @@
 //   npm run picture-check -- --only telaviv        one view, while working on it
 //
 // Both builds are drawn here, by the same browser on the same machine with the same map data, because the same page
-// drawn by another version of Chrome is a slightly different picture. So nothing has to be kept in the repository, and
+// drawn by another version of Chrome may be a slightly different picture. So nothing has to be kept in the repository, and
 // a difference comes from the code. Data is not compared: a new data release is looked at when it is published.
 //
 // A view that is meant to change gets a line in bench/picture-changes.json, view name to reason, and the check then
@@ -122,32 +122,35 @@ try {
   const dist = join(old.dir, 'dist');
   const moved = {};
   console.log(`Against ${base.slice(0, 7)}. A view is the same if at most ${SAME_PICTURE * 100}% of its pixels moved.`);
+  browser = await launch({ software: true });
+  let plain;
   if (contents(dist) === contents(paths.dist)) {
-    console.log('Both commits build the same files, so nothing was drawn.');
+    console.log('     Both commits build the same files, so only the self-test is drawn.');
     for (const [name] of views) moved[name] = 0;
   } else {
-    browser = await launch({ software: true });
-    let plain;
     for (const [name, { hash }] of views) {
       // One after the other: side by side they share one processor and time out on a slow runner.
       const [a, b] = [await draw(browser, dist, hash), await draw(browser, paths.dist, hash)];
       if (a) writeFileSync(join(OUT, `${name}-before.png`), a);
       if (b) writeFileSync(join(OUT, `${name}-after.png`), b);
-      moved[name] = null;
       if (name === 'country') plain = a;
+      moved[name] = null;
       if (!a || !b) continue;
       const { picture, movedShare, worst } = await compare(browser, a, b);
       moved[name] = movedShare;
       if (movedShare) writeFileSync(join(OUT, `${name}-difference.png`), Buffer.from(picture, 'base64'));
       console.log(`     ${name}: ${(movedShare * 100).toFixed(2)}% of the pixels moved, the furthest by ${worst} of 255`);
     }
-    // A check that cannot fail proves nothing.
-    plain ??= await draw(browser, dist, VIEWS.country.hash);
-    const nudged = await draw(browser, dist, VIEWS.country.hash, nudge);
-    const noticed = plain && nudged && (await compare(browser, plain, nudged)).movedShare > SAME_PICTURE;
-    if (!noticed) throw new Error('The check did not notice a relief lamp turned by 10 degrees.');
-    console.log('     Self-test: a relief lamp turned by 10 degrees is noticed.');
   }
+  // A check that cannot fail proves nothing. The same page twice must match, and a quiet change must not.
+  plain ??= await draw(browser, dist, VIEWS.country.hash);
+  const again = await draw(browser, dist, VIEWS.country.hash);
+  const nudged = await draw(browser, dist, VIEWS.country.hash, nudge);
+  if (!plain || !again || !nudged) throw new Error('Self-test: the opening view never finished loading.');
+  const noise = (await compare(browser, plain, again)).movedShare;
+  const quiet = (await compare(browser, plain, nudged)).movedShare;
+  console.log(`     Self-test: drawn twice ${(noise * 100).toFixed(2)}% moved, with the relief lamp turned by 10 degrees ${(quiet * 100).toFixed(2)}%.`);
+  if (noise > SAME_PICTURE || quiet <= SAME_PICTURE) throw new Error('Self-test failed: the check cannot tell a changed picture from the same one.');
   // With --only, the reasons for the other views are not this run's business.
   const asked = Object.fromEntries(Object.entries(reasons).filter(([name]) => !(name in VIEWS) || name in moved));
   const problems = pictureProblems(moved, asked, before);
