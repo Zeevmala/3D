@@ -40,6 +40,7 @@ address to open on a phone on the same Wi-Fi and waits for the phone's numbers. 
 | Check | Scene | This map today | Target | How it is measured | Held by |
 |---|---|---|---|---|---|
 | Frame rate, gliding in Explore mode | not measured | device run needed | 30 on the same laptop, 30 on a phone | `exploreGlide`: W and the turn key held for 10 s over Dizengoff at the steepest tilt | Device |
+| Frame rate, wide city view | not measured | device run needed | no worse | `wideSweep`: a quarter turn in 10 s at zoom 14.6 and a tilt of 72 degrees, where the plain blocks reach furthest | Device |
 | Frame rate, first flight | about 15 a second (rough; not this path) | device run needed | 30 on the same laptop, 30 on a phone | frames over elapsed time on the fixed 20 s path, so stalls count | Device |
 | Time spent in frames over 50 ms | "with stalls" (rough) | device run needed | 5% laptop, 10% phone | share of elapsed time, not of frames | Device |
 | Time to first live frame, city view | 15 to 20 s (rough) | device run needed | 4 s laptop, 8 s phone | first drawn frame with every tile of the view in it, clock from navigation | Device |
