@@ -9,9 +9,9 @@
  */
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MlMap } from 'maplibre-gl';
 import {
-  BufferAttribute, BufferGeometry, Camera, CustomBlending, DataArrayTexture, DepthTexture, DoubleSide, ExternalTexture, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry,
+  BufferAttribute, BufferGeometry, Camera, CustomBlending, DataArrayTexture, DepthTexture, DoubleSide, DstColorFactor, ExternalTexture, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry,
   type IUniform, LessEqualCompare, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, RedFormat, RepeatWrapping, Scene, SRGBColorSpace,
-  UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget,
+  UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget, ZeroFactor,
 } from 'three';
 import { type Drawing, STEPS } from '../quality';
 import { readLighting } from '../tools/sun';
@@ -119,7 +119,7 @@ export class CloseupLayer implements CustomLayerInterface {
       uPlaster: { value: PLASTER.map((c) => new Vector3(...linear(c))) }, uFacades: { value: 1 }, uArt: { value: null }, uNight: { value: 0 },
       uShadow: { value: null }, uShadowMatrix: { value: Array.from({ length: SHADOWS.count }, () => new Matrix4()) },
       uShadowTexel: { value: new Array(SHADOWS.count).fill(1) }, uShadowOn: { value: 0 }, uShadowFar: { value: SHADOWS.far },
-      uShade: { value: 0.5 }, uDusk: { value: new Vector4() },
+      uShade: { value: 1 }, uDusk: { value: new Vector4() },
     };
     // Numbers the shaders need as constants. GLSL tells 4 from 4.0, so each is written as what it is.
     const real = (v: number): string => v.toFixed(3);
@@ -144,18 +144,19 @@ export class CloseupLayer implements CustomLayerInterface {
       polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2,
     });
     this.casterMaterials = { walls: caster(WALL_VERTEX), roofs: caster(ROOF_VERTEX) };
-    // Laid over what MapLibre has drawn, in the blending it uses itself: colours already multiplied by their alpha.
-    const overlay = (vertexShader: string, fragmentShader: string, depthTest: boolean): RawShaderMaterial => new RawShaderMaterial({
+    // Laid over what MapLibre has drawn. Dusk uses the blending MapLibre uses itself: colours already multiplied by their alpha.
+    const overlay = (vertexShader: string, fragmentShader: string, depthTest: boolean, blending: object): RawShaderMaterial => new RawShaderMaterial({
       glslVersion: GLSL3, vertexShader, fragmentShader, side: DoubleSide, depthWrite: false, depthTest,
       defines, uniforms: this.uniforms,
-      blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
+      blending: CustomBlending, ...blending,
     });
-    this.sheet = this.fixed(sheetGeometry(), overlay(GROUND_VERTEX, GROUND_FRAGMENT, true));
+    // Shade multiplies what is under it.
+    this.sheet = this.fixed(sheetGeometry(), overlay(GROUND_VERTEX, GROUND_FRAGMENT, true, { blendSrc: DstColorFactor, blendDst: ZeroFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor }));
     const triangle = new BufferGeometry();
     triangle.setAttribute('aPos', new BufferAttribute(new Float32Array([-1, -1, 3, -1, -1, 3]), 2));
     // three.js counts corners from an attribute called `position` unless there is an index, and draws none without either.
     triangle.setIndex([0, 1, 2]);
-    this.dusk = this.fixed(triangle, overlay(DUSK_VERTEX, DUSK_FRAGMENT, false));
+    this.dusk = this.fixed(triangle, overlay(DUSK_VERTEX, DUSK_FRAGMENT, false, { blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor }));
     // three.js draws see-through things last. These go first, so they are not declared see-through and are ordered by hand.
     this.dusk.renderOrder = -2;
     this.sheet.renderOrder = -1;
@@ -356,12 +357,12 @@ export class CloseupLayer implements CustomLayerInterface {
       (this.uniforms[name].value as Vector3).set(...(low.map((v, i) => (v + (day[i] - v) * high) * scale) as [number, number, number]));
     };
     set('uSunColour', [1.15, 0.55, 0.22], [1.1, 1.05, 0.96], sun);
-    set('uSkyColour', [0.26, 0.27, 0.36], [0.41, 0.46, 0.54], 0.3 + 0.7 * daylight);
-    set('uBounce', [0.15, 0.13, 0.13], [0.42, 0.40, 0.37], 0.3 + 0.7 * daylight);
+    set('uSkyColour', [0.26, 0.27, 0.36], [0.43, 0.46, 0.55], 0.3 + 0.7 * daylight);
+    set('uBounce', [0.15, 0.13, 0.13], [0.43, 0.42, 0.42], 0.3 + 0.7 * daylight);
     this.uniforms.uNight.value = smooth(0.25, 0.9, 1 - daylight);
-    // MapLibre drew the ground fully lit, so shade is the share of that light that came from the sun.
+    // MapLibre drew the ground fully lit, so shade is the share of that light that came from the sun, full from a half up.
     const direct = this.uniforms.uSunColour.value.y * Math.sin(h);
-    this.uniforms.uShade.value = Math.min(0.5, direct / (direct + this.uniforms.uSkyColour.value.y));
+    this.uniforms.uShade.value = Math.min(1, (2 * direct) / (direct + this.uniforms.uSkyColour.value.y));
     // Glass shows its surroundings. Streets and roofs together throw back about this much of the light they get.
     const { uSunColour, uSkyColour, uStreet } = this.uniforms as Record<string, IUniform<Vector3>>;
     uStreet.value.copy(uSunColour.value).multiplyScalar(Math.max(0, Math.sin(h))).add(uSkyColour.value).multiply(CITY_ALBEDO);

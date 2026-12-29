@@ -1,5 +1,5 @@
 import type { Map as MlMap } from 'maplibre-gl';
-import { buildingLayers, buildingsSource, CLOSEUP_MINZOOM, FIRST_LABEL_LAYER } from './style';
+import { buildingColor, buildingLayers, buildingsSource, CLOSEUP_MINZOOM, FIRST_LABEL_LAYER, QUERYABLE_BUILDING_LAYERS } from './style';
 import { onSettings, settings } from './settings';
 import type { TileLoader } from './tiles';
 
@@ -19,7 +19,13 @@ export function addBuildingsWhenNeeded(map: MlMap, onAdded: () => void): void {
     if (map.getZoom() < ADD_AT_ZOOM || map.getSource(BUILDINGS_SOURCE_ID)) return;
     map.off('zoom', check);
     map.addSource(BUILDINGS_SOURCE_ID, buildingsSource());
-    for (const layer of buildingLayers()) map.addLayer(layer, FIRST_LABEL_LAYER);
+    for (const layer of buildingLayers(settings.facades)) map.addLayer(layer, FIRST_LABEL_LAYER);
+    let drawn = settings.facades;
+    onSettings(() => {
+      if (settings.facades === drawn) return;
+      drawn = settings.facades;
+      for (const id of QUERYABLE_BUILDING_LAYERS) map.setPaintProperty(id, 'fill-extrusion-color', buildingColor(drawn));
+    });
     onAdded();
   };
   map.on('zoom', check);

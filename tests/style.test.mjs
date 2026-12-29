@@ -29,7 +29,7 @@ function fullStyle(lang) {
   const style = buildStyle(lang);
   style.sources.buildings = buildingsSource();
   const at = style.layers.findIndex((layer) => layer.id === FIRST_LABEL_LAYER);
-  style.layers.splice(at, 0, ...buildingLayers());
+  style.layers.splice(at, 0, ...buildingLayers(true));
   for (const overlay of OVERLAYS) {
     style.sources[`overlay-${overlay.id}`] = { type: 'vector', tiles: [BASE_TILES], minzoom: overlay.minzoom, maxzoom: overlay.maxzoom };
     style.layers.push(...overlay.layers);

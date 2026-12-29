@@ -76,7 +76,7 @@ else.
 | Concern | Choice | Why |
 |---|---|---|
 | Engine | MapLibre GL JS 6.x | Open source, native terrain + `fill-extrusion`. Enough for 2.5D; see the roadmap for where it stops being enough. |
-| Close-up buildings | three.js in a MapLibre custom layer, from zoom 15 | MapLibre's own extrusions are one flat colour each and cannot cast shadows (checked in 6.22). Loaded on first use. |
+| Close-up buildings | three.js in a MapLibre custom layer, from zoom 15 | MapLibre's own extrusions are one flat colour each and cannot cast shadows (checked in 6.23). Loaded on first use. |
 | Terrain | Own Terrarium tiles from the Survey of Israel 5 m contour layer (10 m DEM by omap.org.il) | Current and far more detailed than 30 m SRTM, which is used only outside the survey area. |
 | Buildings, water, land cover, roads, places | Own PMTiles cut from a pinned Overture Maps release | No dependency on someone else's tile hosting; only the attributes the map uses. |
 | Labels | English from the base tiles; in the Hebrew interface, Hebrew from `public/search-index.json`. Four seas and lakes are named in `src/style.ts`. Rubik via the style's `font-faces` | No glyph server. The tiles carry English names only. A place with no Hebrew name keeps its English one. |
@@ -149,7 +149,8 @@ At low zoom the three sources ask for the same tile, and `src/tiles.ts` makes th
 Buildings stay in their own archive because it is added only on demand.
 
 **The colours each say one thing.** Land is paper by the sea and ochre in the hills; the rose is ground below sea
-level. Green is only ever land cover, never height. Land, water, roads and ink come from the Cartowolf light map. The
+level. It leans to blue, not to orange, or a reader who does not tell red from green would take the Dead Sea shore for a
+hilltop; `tests/colour.test.mjs` keeps the two apart. Green is only ever land cover, never height. Land, water, roads and ink come from the Cartowolf light map. The
 relief is lit by one lamp from the north-west, with violet-grey shadows.
 City ground darkens towards zoom 15 so that sunlit buildings stand out from it. After changing the look of the
 opening view, run `npm run poster`.
@@ -243,7 +244,14 @@ when the sun slider moves.
 close-up layer starts, so nothing is downloaded and there is no licence to track (they are original and CC0).
 `src/closeup/facades.ts` picks one per building from its use, floors and, once published, `year_built`. They illustrate
 a type of building and are no record of the real one. A building of unknown height always gets the plain pattern in
-grey. "Drawn facades up close" in the panel turns them off and brings the legend's height colours back.
+grey. "Plaster and facades" in the panel turns them off at every zoom and colours the buildings by height, as the legend
+then explains.
+
+**The city has one set of colours, on both sides of zoom 15.** The plain blocks wear the plaster, the grey and the office
+glass of the close-up city, as one colour each (`src/style.ts`), and MapLibre darkens the foot of their walls. The two
+are lit by different shaders, so the match is measured, not derived: after touching a colour or a light on either side,
+run `npm run score -- --only jump,dark`. Shadows on the ground multiply what they fall on by a pale violet, so a road in
+shade stays lighter than the ground beside it.
 
 **Quality.** `src/quality.ts` holds the steps: pixels per CSS pixel, shadow size, and how far buildings are drawn. Auto
 starts high and steps down when the middle frame of a run on the move takes over 36 ms, never up again in that visit
@@ -291,8 +299,8 @@ the right side in the map (`viewPadding`) and in the picture shown first (`index
 ## Known limits (read before trusting the picture)
 
 - **Most building heights are a placeholder.** 37,299 of 3,253,443 footprints (1.1%) carry a
-  height or floor count, all from OpenStreetMap. The rest are drawn at a flat 9 m in grey; coloured
-  buildings are the ones with real data. Closing this gap is the main work ahead.
+  height or floor count, all from OpenStreetMap. The rest are drawn at a flat 9 m in grey; with height
+  colours on, coloured buildings are the ones with real data. Closing this gap is the main work ahead.
 - **The terrain is interpolated from 5 m contours**, so features under 5 m of relief are absent,
   and tiles stop at zoom 12 (about 16 m per pixel) to stay within what GitHub Pages hosts well.
 - **The terrain can step by one to three metres where survey data meets the SRTM fill.** The two are on
