@@ -405,6 +405,12 @@ class NamesOnTheGround(unittest.TestCase):
         two = [(names.park_name(reserve, ha), ha) for ha in (300, 8493)]
         self.assertEqual([g for _, g in names.one_per_name(two)], [8493])
 
+    def test_of_two_spellings_the_first_is_drawn(self):
+        both = self.named("מעלה חבר", "Ma'ale Hever;Maale Hever")["names"]
+        self.assertEqual(names.overture.english_name(both), "Ma'ale Hever")
+        self.assertEqual(names.overture.hebrew_name(both), "מעלה חבר")
+        self.assertIsNone(names.overture.english_name(None))
+
     def test_a_place_carries_both_names_and_needs_only_one(self):
         row = self.named("סביון", subtype="locality", bbox={"xmin": 34.87, "ymin": 32.04}, **{"class": "town"})
         got = names.overture.place_props(row)

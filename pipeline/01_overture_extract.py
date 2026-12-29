@@ -42,31 +42,28 @@ def open_type(theme: str, typ: str) -> ds.Dataset:
     return ds.dataset(f"{OVERTURE_BUCKET}/release/{OVERTURE_RELEASE}/theme={theme}/type={typ}/", filesystem=s3(), format="parquet")
 
 
+def first_name(name: str | None) -> str | None:
+    """OpenStreetMap writes two spellings as "Ma'ale Hever;Maale Hever"; a label shows the first."""
+    return next((part.strip() for part in (name or "").split(";") if part.strip()), None)
+
+
+def tagged_name(names: dict | None, lang: str) -> str | None:
+    """Overture `names`: {primary, common: [(lang, value)...], rules}. The common name in one language, if any."""
+    common = (names or {}).get("common") or []
+    return first_name(dict(common.items() if isinstance(common, dict) else common).get(lang))
+
+
 def hebrew_name(names: dict | None) -> str | None:
     """The name tagged Hebrew, else the primary name when it is written in Hebrew letters."""
-    common = (names or {}).get("common") or []
-    for lang, value in common.items() if isinstance(common, dict) else common:
-        if lang == "he" and value:
-            return value
-    primary = (names or {}).get("primary")
-    return primary if primary and re.search("[\u05d0-\u05ea]", primary) else None
+    primary = first_name((names or {}).get("primary"))
+    return tagged_name(names, "he") or (primary if primary and re.search("[\u05d0-\u05ea]", primary) else None)
 
 
 def english_name(names: dict | None) -> str | None:
-    """Overture `names`: {primary, common: [(lang, value)...], rules}. Return the English one, if any."""
-    if not names:
-        return None
-    common = names.get("common")
-    if common:
-        items = common.items() if isinstance(common, dict) else common
-        for lang, value in items:
-            if lang == "en" and value:
-                return value
-    primary = names.get("primary")
-    # A primary name that is already plain Latin script (common for brands and for places mapped in English).
-    if primary and primary.isascii():
-        return primary
-    return None
+    """The name tagged English, else a primary name that is already plain Latin script (common for brands and for
+    places mapped in English)."""
+    primary = first_name((names or {}).get("primary"))
+    return tagged_name(names, "en") or (primary if primary and primary.isascii() else None)
 
 
 def clean(props: dict) -> dict:
