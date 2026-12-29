@@ -78,6 +78,10 @@ held when this file was started, each with where it is stated.
 - 2026-12-29: The buildings source has its own rule for tile depth, because MapLibre's asks for coarser tiles far away and
   the archive has none. Coarser building tiles would be the other way, and need a data rebuild. (README, "Building tiles do
   not thin out with distance")
+- 2026-12-29: The picture check compares a change with the commit it goes onto, both drawn on the same machine, and keeps
+  no reference pictures in the repository. Another version of Chrome may draw the same page slightly differently, so stored
+  pictures would need a tolerance that hides a shifted tint. A view that is meant to change is named in
+  `bench/picture-changes.json`. (`docs/scorecard.md`, "Did a view change?")
 
 ## Open
 
