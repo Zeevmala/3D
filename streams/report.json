@@ -1,0 +1,94 @@
+{
+  "hydrology_generated_at": "2026-12-14T17:04:53Z",
+  "known_destinations": "12 of 12",
+  "valley_floor": {
+    "share_on_valley_floor": 0.9203,
+    "share_where_ground_is_uneven": 0.8988,
+    "share_of_length_on_flat_ground": 0.2125,
+    "share_drawn": 0.9102,
+    "share_of_drawn_on_valley_floor": 0.9572,
+    "length_km": 23147,
+    "tolerance_m": 2.5
+  },
+  "osm_agreement": {
+    "within_m": 100.0,
+    "osm_named_near_a_drawn_stream": 0.7977,
+    "drawn_10km2_near_osm": 0.8824
+  },
+  "rivers_km": 502,
+  "rivers_of_unknown_direction_km": 3.4,
+  "places": [
+    {
+      "name": "Tel Aviv",
+      "lng": 34.775,
+      "lat": 32.078,
+      "dest": 1
+    },
+    {
+      "name": "Haifa",
+      "lng": 34.989,
+      "lat": 32.805,
+      "dest": 1
+    },
+    {
+      "name": "West Jerusalem",
+      "lng": 35.172,
+      "lat": 31.762,
+      "dest": 1
+    },
+    {
+      "name": "Be'er Sheva",
+      "lng": 34.791,
+      "lat": 31.252,
+      "dest": 1
+    },
+    {
+      "name": "Nazareth",
+      "lng": 35.297,
+      "lat": 32.702,
+      "dest": 1
+    },
+    {
+      "name": "Jericho",
+      "lng": 35.46,
+      "lat": 31.857,
+      "dest": 2
+    },
+    {
+      "name": "Tiberias",
+      "lng": 35.53,
+      "lat": 32.79,
+      "dest": 2
+    },
+    {
+      "name": "Afula",
+      "lng": 35.33,
+      "lat": 32.61,
+      "dest": 2
+    },
+    {
+      "name": "Kiryat Shmona",
+      "lng": 35.57,
+      "lat": 33.207,
+      "dest": 2
+    },
+    {
+      "name": "Arad",
+      "lng": 35.23,
+      "lat": 31.255,
+      "dest": 2
+    },
+    {
+      "name": "Eilat",
+      "lng": 34.945,
+      "lat": 29.557,
+      "dest": 3
+    },
+    {
+      "name": "Nitzana",
+      "lng": 34.43,
+      "lat": 30.88,
+      "dest": 4
+    }
+  ]
+}
