@@ -231,6 +231,11 @@ leave the view are dropped, all but the last six. Buildings stand on the ground 
 terrain heights into a texture for us, and our shader reads it. `src/closeup/attributes.ts` is the only place that
 knows the property names, so measured heights or a `year_built` show as soon as the data carries them.
 
+**Building tiles do not thin out with distance.** MapLibre takes coarser tiles further from the camera. The buildings
+archive has none below zoom 13, and blocks need zoom 14, so the city used to end on a straight line. `buildingTileZoom` in
+`src/buildings.ts` replaces that rule for this one source: full depth up to a reach, then nothing. A steep view at zoom 13
+still loses its far footprints, because each of those tiles is a download and Masada has none to spare.
+
 **Shadows are pictures taken from the sun.** `src/closeup/cascades.ts` cuts the view into three slices by distance
 and draws the buildings' depth as seen from the sun for each, side by side in one texture; walls, roofs and a
 see-through sheet over MapLibre's ground then look up whether something stands nearer to the sun. The map's light is

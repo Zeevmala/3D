@@ -75,6 +75,9 @@ held when this file was started, each with where it is stated.
 - 2026-12-29: The relief lamp stays at 315 degrees, fixed to the map. In blind pairs on today's map, graded by four runs of
   one model, neither 337.5 degrees (18 of 32 picks, all "slight") nor a lamp fixed to the screen (8 of 20) was preferred.
   (`HILLSHADE_DIRECTION` in `src/style.ts`)
+- 2026-12-29: The buildings source has its own rule for tile depth, because MapLibre's asks for coarser tiles far away and
+  the archive has none. Coarser building tiles would be the other way, and need a data rebuild. (README, "Building tiles do
+  not thin out with distance")
 
 ## Open
 

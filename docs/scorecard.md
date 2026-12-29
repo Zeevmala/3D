@@ -110,7 +110,7 @@ number of the score was read on both builds too, and the two that moved the wron
 | Colour jump of the city across zoom 15, seen from above | 24.9 | 4.3 |
 | Picture darker than L 55, Tel Aviv from above at zoom 16 | 24.1% | 5.2% |
 | Closest rose (-430 to -250 m) and hill (above 100 m), red-green deficiency, CAM02-UCS (`tests/colour.test.mjs`) | 0.2 | 5.2 |
-| Startup code, all of it from MapLibre 6.23.1 but 0.2 KB | 351.0 KB | 352.9 KB |
+| Startup code, all of it from MapLibre 6.23.1 but 0.3 KB | 351.0 KB | 353.0 KB |
 | Download of the opening view at 960 x 540 | 2.66 MB | 2.67 MB |
 
 ## Progress
