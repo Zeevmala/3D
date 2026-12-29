@@ -145,6 +145,28 @@ async function glide() {
   return { ...frameStats(deltas), hidden };
 }
 
+/**
+ * Between zoom 14 and 15 the plain blocks reach to the horizon, and the path above never goes there. Look low over the
+ * city, turn a quarter of the way round in ten seconds, and time every frame.
+ */
+async function sweep() {
+  const map = await theMap();
+  const view = { center: [34.8, 32.0779], zoom: 14.6, pitch: 72 };
+  // Seen once from both ends first, so that what is timed is drawing and not downloading.
+  for (const bearing of [70, 25, -20]) { map.jumpTo({ ...view, bearing }); await settle(); }
+  const deltas = [];
+  let hidden = false;
+  const start = await nextFrame();
+  for (let last = start; last - start < 10000;) {
+    const now = await nextFrame();
+    deltas.push(now - last);
+    last = now;
+    hidden ||= document.visibilityState !== 'visible';
+    map.jumpTo({ ...view, bearing: -20 + 9 * Math.min(10, (now - start) / 1000) });
+  }
+  return { ...frameStats(deltas), hidden };
+}
+
 /** What is in view, counted from the map's own rendered features. */
 async function inView() {
   const map = await theMap();
@@ -211,7 +233,7 @@ const heapMb = () => (performance.memory ? Math.round(performance.memory.usedJSH
 
 let kept = null;
 window.__bench = {
-  live, settle, pixels, fly, glide, step, inView, resolution, page, paintTimes, heapMb,
+  live, settle, pixels, fly, glide, sweep, step, inView, resolution, page, paintTimes, heapMb,
   picture: async () => pictureStats(await pixels()),
   keep: async () => { kept = await pixels(); },
   changedSinceKept: async () => { const now = await pixels(); return { buildingShare: changedShare(kept, now), ...buildingTone(kept, now) }; },
@@ -234,6 +256,8 @@ if (new URLSearchParams(location.search).get('bench') === 'phone') {
   await settle();
   say('Benchmark: Explore mode, about 10 seconds.');
   result.exploreGlide = await glide();
+  say('Benchmark: the wide city view, about 10 seconds.');
+  result.wideSweep = await sweep();
   Object.assign(result, { resolution: await resolution(), page: await page(), inView: await inView(), heapMb: heapMb(), userAgent: navigator.userAgent });
   const sent = await fetch('/__bench/result', { method: 'POST', body: JSON.stringify(result) }).then((r) => r.ok, () => false);
   say(`${sent ? 'Done. Sent to the computer.' : 'Done, but the computer did not take the result. Copy this:'}\n${JSON.stringify(result, null, 1)}`);

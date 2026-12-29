@@ -19,6 +19,7 @@ bash .factory/check.sh app        # unit tests, typecheck and build, startup bud
 bash .factory/check.sh pipeline   # the data pipeline's unit tests (pip install -r pipeline/requirements.txt first)
 npm run score                     # after a build, with the data pulled: the plan's numbers (docs/scorecard.md)
 npm run render-check              # after a build, with the data pulled: draws four views in a browser
+npm run picture-check             # after a build, with the data pulled: do those views still look as on main?
 ```
 
 On Windows, run the gate in Git Bash or WSL. Rebuilding the data needs WSL (tippecanoe has no Windows build).
@@ -31,6 +32,10 @@ before saying that anything passes.
 A passing gate shows that the logic, the types, the build and the startup budget hold. It does not show that
 the map draws. CI's `render` job does that for four views, without a graphics card, so it says nothing about
 speed. Say what you saw drawn and where you saw it. If nothing drew it, say that.
+
+CI's `pictures` job fails when one of those views looks different from `main`. If the change is meant to alter a view,
+give that view a new reason in `bench/picture-changes.json`, and say in the pull request what to look for. Never add a
+reason only to get to green.
 
 ## The stop hook
 

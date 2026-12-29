@@ -75,6 +75,10 @@ held when this file was started, each with where it is stated.
   layer of its own")
 - 2026-12-29: The movement is a custom WebGL layer. Stepping `line-dasharray` reloads tiles and redrapes the terrain at
   every step. (README, same section)
+- 2026-12-29: The picture check compares a change with the commit it goes onto, both drawn on the same machine, and keeps
+  no reference pictures in the repository. Another version of Chrome may draw the same page slightly differently, so stored
+  pictures would need a tolerance that hides a shifted tint. A view that is meant to change is named in
+  `bench/picture-changes.json`. (`docs/scorecard.md`, "Did a view change?")
 
 ## Open
 
