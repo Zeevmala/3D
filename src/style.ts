@@ -401,7 +401,8 @@ export function buildStyle(lang: Lang = 'en'): StyleSpecification {
         'source-layer': 'roads',
         minzoom: 9,
         filter: ['all', ['==', ['get', 'kind'], 'rail'], ['any', ['in', ['get', 'class'], ['literal', ['standard_gauge', 'narrow_gauge']]], ['>=', ['zoom'], 15]]],
-        paint: { 'line-color': '#9aa1a8', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.5, 14, 1.4, 16, 2.4] },
+        // From zoom 16 the main lines go on growing; light rail and the rest do not.
+        paint: { 'line-color': '#9aa1a8', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.5, 14, 1.4, 16, 2.4, 18, ['match', ['get', 'class'], 'standard_gauge', 5, 2.4]] },
       },
       {
         id: 'rail-dash',

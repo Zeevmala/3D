@@ -5,6 +5,7 @@
 import './interface.css';
 import { getLang } from './i18n';
 import { startPointer } from './pointer';
+import { giveContext } from './overlays';
 import type { ToolContext } from './tools/context';
 
 // Wanted at the same moment as this module, on every visit: one download instead of two (ui.ts).
@@ -85,6 +86,7 @@ function openSheet(exploring: boolean): void {
 
 export function startInterface(ctx: ToolContext): void {
   const { map } = ctx;
+  giveContext(ctx);
   startPointer(map);
   const root = document.documentElement;
   if (root.classList.contains('embed')) return;

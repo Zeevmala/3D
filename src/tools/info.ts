@@ -58,6 +58,11 @@ export function anchorBesidePanel(point: { x: number; y: number }): 'bottom-righ
 /** Show what is at a click. Called by the page for every map click that no tool has taken. */
 export function showInfo(ctx: ToolContext, e: MapMouseEvent): void {
   const { map } = ctx;
+  // While the streams are on, a click asks where the rain of that place goes.
+  if (map.getLayer('streams') && map.getLayoutProperty('streams', 'visibility') !== 'none') {
+    import('./streams').then((streams) => streams.traceAt(ctx, e.lngLat)).catch((error) => console.error('streams:', error));
+    return;
+  }
   // On a phone the open panel covers the map; the answer is shown on the map, so the panel folds first.
   ctx.showMap();
   const visible = (id: string): boolean => !!map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== 'none';

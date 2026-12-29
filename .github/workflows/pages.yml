@@ -44,6 +44,8 @@ jobs:
       # The app reads data/base.pmtiles. If the data branch does not have it yet, stop here:
       # nothing is deployed and the site that is live stays as it is.
       - run: test -s dist/data/base.pmtiles || { echo "::error::the data branch has no base.pmtiles; publish the new data first"; exit 1; }
+      # So does the streams layer, from an archive of its own (pipeline/09_streams.py).
+      - run: test -s dist/data/streams/streams.pmtiles || { echo "::error::the data branch has no streams/; publish it first"; exit 1; }
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

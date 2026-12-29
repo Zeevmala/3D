@@ -225,6 +225,9 @@ export class FakeMap {
   getLayer(id) { return this.layers.get(id); }
   addLayer(layer) { this.layers.set(layer.id, layer); return this.record('addLayer', layer.id); }
   removeLayer(id) { this.layers.delete(id); return this.record('removeLayer', id); }
+  getFilter(id) { return this.layers.get(id)?.filter; }
+  setFilter(id, filter) { this.layers.get(id).filter = filter; return this.record('setFilter', id, filter); }
+  setLayoutProperty(id, name, value) { const l = this.layers.get(id); l.layout = { ...l.layout, [name]: value }; return this.record('setLayoutProperty', id, name, value); }
   getLayoutProperty(id, name) { return this.layers.get(id)?.layout?.[name]; }
   getSource(id) { return this.sources.get(id); }
   addSource(id, spec) { this.sources.set(id, { ...spec, setData(data) { this.data = data; } }); return this.record('addSource', id); }
