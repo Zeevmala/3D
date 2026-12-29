@@ -60,6 +60,44 @@ export function changedShare(a, b) {
   return round(changed / (a.length / 4), 3);
 }
 
+/** A channel may be off by this much and still be the same colour: rounding, not design. */
+const ROUNDING = 3;
+/** A view may differ in this share of its pixels and still count as the same picture: a glyph drawn elsewhere, not a tint. */
+export const SAME_PICTURE = 0.002;
+
+/**
+ * How far two pictures of one view are apart. `changedShare` above asks what an eye would notice; this asks whether
+ * anything moved at all, because a land tint that shifts by 5 is invisible in one pixel and plain over a whole map.
+ */
+export function pictureDifference(a, b) {
+  if (a.length !== b.length) return { movedShare: 1, worst: 255 };
+  let moved = 0;
+  let worst = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2]));
+    if (d > ROUNDING) moved++;
+    if (d > worst) worst = d;
+  }
+  return { movedShare: round(moved / (a.length / 4), 4), worst };
+}
+
+/**
+ * What is wrong with the pictures, as sentences. `moved` holds each view's movedShare, null for a view that never finished.
+ * `reasons` is bench/picture-changes.json, `before` the same file where the branch left: only a reason that this change
+ * added or reworded speaks for it.
+ */
+export function pictureProblems(moved, reasons, before) {
+  const meant = Object.keys(reasons).filter((name) => reasons[name] !== before[name]);
+  const out = [];
+  for (const [name, share] of Object.entries(moved)) {
+    if (share === null) out.push(`${name} never finished loading, so it was not compared`);
+    else if (share > SAME_PICTURE && !meant.includes(name)) out.push(`${name} changed in ${round(share * 100, 2)}% of its pixels, and bench/picture-changes.json gives no new reason`);
+    else if (share <= SAME_PICTURE && meant.includes(name)) out.push(`${name} did not change, though bench/picture-changes.json says that it does`);
+  }
+  for (const name of meant) if (!(name in moved)) out.push(`${name} is in bench/picture-changes.json and is not a check view`);
+  return out;
+}
+
 /**
  * How light the buildings are: `a` is the picture with them, `b` the same without. Of the pixels that differ (walls,
  * roofs and cast shadows), the middle brightness, 0 to 255, and the share that is nearly black.

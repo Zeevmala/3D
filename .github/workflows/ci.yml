@@ -50,6 +50,33 @@ jobs:
           path: |
             bench/results/render-check
             bench/results/layout-check
+  # Draws the same views from this change and from the commit it is going onto, on one machine, and fails if a view changed
+  # without a line in bench/picture-changes.json, or has such a line and did not change.
+  pictures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # The merge commit and its parents: the first parent is the branch this goes onto.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Built before the data arrives: Vite would otherwise copy all of it into dist/.
+      - run: npm run build
+      - uses: actions/checkout@v4
+        with:
+          ref: data
+          path: public/data
+      - run: npm run picture-check -- --base HEAD^1
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: picture-check
+          path: bench/results/picture-check
   pipeline:
     runs-on: ubuntu-latest
     steps:

@@ -40,6 +40,7 @@ address to open on a phone on the same Wi-Fi and waits for the phone's numbers. 
 | Check | Scene | This map today | Target | How it is measured | Held by |
 |---|---|---|---|---|---|
 | Frame rate, gliding in Explore mode | not measured | device run needed | 30 on the same laptop, 30 on a phone | `exploreGlide`: W and the turn key held for 10 s over Dizengoff at the steepest tilt | Device |
+| Frame rate, wide city view | not measured | device run needed | no worse | `wideSweep`: a quarter turn in 10 s at zoom 14.6 and a tilt of 72 degrees, where the plain blocks reach furthest | Device |
 | Frame rate, first flight | about 15 a second (rough; not this path) | device run needed | 30 on the same laptop, 30 on a phone | frames over elapsed time on the fixed 20 s path, so stalls count | Device |
 | Time spent in frames over 50 ms | "with stalls" (rough) | device run needed | 5% laptop, 10% phone | share of elapsed time, not of frames | Device |
 | Time to first live frame, city view | 15 to 20 s (rough) | device run needed | 4 s laptop, 8 s phone | first drawn frame with every tile of the view in it, clock from navigation | Device |
@@ -82,6 +83,28 @@ two waves of downloads, so request counts and sizes from before that day can be 
 
 It also runs the check with the data withheld and fails if the check does *not* fail. It never judges a frame rate or a
 load time.
+
+## Did a view change?
+
+`npm run picture-check` (CI job `pictures`) draws the three check views twice, from this branch and from the commit it
+goes onto, and compares them pixel by pixel. A pixel has moved if a channel differs by more than 3 of 255, and a view is
+the same if at most 0.2% of its pixels moved. Drawn on the processor, two runs of the same page came out identical to
+the last bit, also with half the machine busy (29 December 2026), so the limit is room for a stray glyph and not for a
+tint: the paper colour moved by 6 of 255 is caught, and so is the relief lamp turned by 10 degrees, which every run tries.
+
+A change that is meant to alter a view says so in `bench/picture-changes.json`, as view name and reason. The check then
+fails if that view did *not* change. Before, after and a difference picture with the moved pixels in red are kept with
+the CI run. It says that something moved, not whether it is better. It compares code on the published data, so a new data
+release does not show here, and it sees three views at one size: what changes elsewhere on the map, it misses.
+
+## Pictures to grade by
+
+`npm run portraits` opens thirty fixed views of this map and the ten reference maps of the December 2026 plan, and keeps
+a picture of each in `bench/results/portraits`. `numbers.json` beside them holds what a script can say about each view:
+how many names it shows and in which third of the frame, the smallest text size, the contrast between each name and the
+ground behind it (its halo left out, so a real reader has it easier), and the share of the frame with no ground in it.
+Text sizes are those the style asks for; a tilted view draws far names smaller. `-- --software` needs no graphics card,
+`-- --skip-references` leaves the other sites alone. Consent banners there are hidden, not answered.
 
 ## The score
 

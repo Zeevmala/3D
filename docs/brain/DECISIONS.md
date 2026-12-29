@@ -64,6 +64,10 @@ held when this file was started, each with where it is stated.
   owner accepted five startup files instead of four and 31 requests on the opening view instead of 30, for a startup
   limit of 360 KB instead of 472. Its MLT tile decoder stays in, though our tiles do not use it (about 17 KB). (README,
   "MapLibre is built from its source")
+- 2026-12-29: The picture check compares a change with the commit it goes onto, both drawn on the same machine, and keeps
+  no reference pictures in the repository. Another version of Chrome may draw the same page slightly differently, so stored
+  pictures would need a tolerance that hides a shifted tint. A view that is meant to change is named in
+  `bench/picture-changes.json`. (`docs/scorecard.md`, "Did a view change?")
 - 2026-12-29: Summits, craters and parks come from the pinned Overture release, by the owner's yes. Road numbers were to come
   from it too, but it has seven for the whole area, so they are read from OpenStreetMap by way id, through the Overpass
   server the trails already use. (README, "Road numbers come from OpenStreetMap by way id")
