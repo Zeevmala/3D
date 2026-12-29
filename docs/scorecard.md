@@ -96,6 +96,15 @@ fails if that view did *not* change. Before, after and a difference picture with
 the CI run. It says that something moved, not whether it is better. It compares code on the published data, so a new data
 release does not show here, and it sees three views at one size: what changes elsewhere on the map, it misses.
 
+## Pictures to grade by
+
+`npm run portraits` opens thirty fixed views of this map and the ten reference maps of the December 2026 plan, and keeps
+a picture of each in `bench/results/portraits`. `numbers.json` beside them holds what a script can say about each view:
+how many names it shows and in which third of the frame, the smallest text size, the contrast between each name and the
+ground behind it (its halo left out, so a real reader has it easier), and the share of the frame with no ground in it.
+Text sizes are those the style asks for; a tilted view draws far names smaller. `-- --software` needs no graphics card,
+`-- --skip-references` leaves the other sites alone. Consent banners there are hidden, not answered.
+
 ## The score
 
 `npm run score` prints one number for each step of the climbing plan of 27 December 2026, drawn on the processor, so none

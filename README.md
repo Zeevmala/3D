@@ -22,6 +22,7 @@ npm run render-check  # after a build: draws three views in a browser, fails if 
 npm run picture-check # after a build: draws the same views from this branch and from main, fails if one changed unannounced (docs/scorecard.md)
 npm run poster     # after a build: takes the picture shown while the map loads; run it when the opening view changes
 npm run score      # after a build: the plan's numbers, one per step (docs/scorecard.md); `-- --only drags,tags` for some of them
+npm run portraits  # after a build: the pictures the map is graded by, and the ten maps it is measured against (docs/scorecard.md)
 npm run bench      # measures frame rate, load and memory on this computer, then on a phone (docs/scorecard.md)
 ```
 
