@@ -244,7 +244,7 @@ when the sun slider moves.
 close-up layer starts, so nothing is downloaded and there is no licence to track (they are original and CC0).
 `src/closeup/facades.ts` picks one per building from its use, floors and, once published, `year_built`. They illustrate
 a type of building and are no record of the real one. A building of unknown height always gets the plain pattern in
-grey. "Plaster and facades" in the panel turns them off at every zoom and colours the buildings by height, as the legend
+grey. "Plaster" in the panel turns them off at every zoom and colours the buildings by height, as the legend
 then explains.
 
 **The city has one set of colours, on both sides of zoom 15.** The plain blocks wear the plaster, the grey and the office

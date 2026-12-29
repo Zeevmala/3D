@@ -8,7 +8,7 @@ const STRINGS = {
   country: { he: 'כל הארץ', en: 'Whole country' },
   exaggeration: { he: 'הגזמת גובה', en: 'Vertical exaggeration' },
   buildings: { he: 'מבנים', en: 'Buildings' },
-  facades: { he: 'טיח וחזיתות (כבוי: צבע לפי גובה)', en: 'Plaster and facades (off: colour by height)' },
+  facades: { he: 'טיח וחזיתות (כבוי: צבע לפי גובה)', en: 'Plaster (off: height colours)' },
   facadeHint: { he: 'הטיח, ומזום 15 גם החזיתות, מצוירים לפי סוג המבנה ומספר הקומות, לא מצולמים. צבע לפי גובה: בתצוגה.', en: 'Plaster, and from zoom 15 facades, are drawn from building type and floors, not photographed. For colour by height, see Display.' },
   quality: { he: 'איכות תצוגה', en: 'Picture quality' },
   qualityAuto: { he: 'אוטומטית', en: 'Auto' },

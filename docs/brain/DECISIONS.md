@@ -72,6 +72,9 @@ held when this file was started, each with where it is stated.
   thing")
 - 2026-12-29: MapLibre goes to 6.23, with the owner's yes, for wall shading and ambient light on the plain blocks. The wall
   shading is marked experimental there, so read its changelog before the next upgrade. (`src/style.ts`)
+- 2026-12-29: The relief lamp stays at 315 degrees, fixed to the map. In blind pairs on today's map, graded by four runs of
+  one model, neither 337.5 degrees (18 of 32 picks, all "slight") nor a lamp fixed to the screen (8 of 20) was preferred.
+  (`HILLSHADE_DIRECTION` in `src/style.ts`)
 
 ## Open
 
