@@ -24,12 +24,14 @@ def load(filename: str):
 
 
 arcgis = load("arcgis.py")
+dem = load("02_dem_tiles.py")
 tlv = load("03_tlv_heights.py")
 trails = load("05_marked_trails.py")
 fusion = load("06_fuse_heights.py")
 build_report = load("build_report.py")
 search = load("08_search_index.py")
 
+import numpy as np  # noqa: E402
 from shapely.geometry import box, mapping, shape  # noqa: E402
 
 
@@ -82,6 +84,102 @@ class EsriPolygons(unittest.TestCase):
         self.assertEqual(arcgis.resolve_fields(info, ["max_height", "min_height"]), {"max_height": "MAX_HEIGHT", "min_height": "Min_Height"})
         with self.assertRaises(KeyError):
             arcgis.resolve_fields(info, ["gova"])
+
+
+class SurveyEdge(unittest.TestCase):
+    """The survey ends on land in the neighbouring countries, and its last cells there can be far off."""
+
+    def setUp(self):
+        n = 260
+        _, x = np.mgrid[0:n, 0:n].astype(np.float32)
+        self.srtm = 500 + x  # a slope of one metre a cell
+        self.survey = np.where(x < 130, self.srtm + 200 * np.clip((x - 60) / 70, 0, 1), np.nan).astype(np.float32)
+        self.lon, self.lat = np.full((n, n), 35.75), np.full((n, n), 33.33)
+
+    def step(self, a):
+        g = np.abs(np.diff(a, axis=1))
+        return float(np.max(g[:, 1:-1] - np.maximum(g[:, :-2], g[:, 2:])))
+
+    def test_no_step_is_left_where_the_survey_ends(self):
+        out = dem.compose(self.survey, self.srtm, self.lon, self.lat, {"kinneret": -210, "dead_sea": -430})
+        self.assertGreater(self.step(np.where(np.isnan(self.survey), self.srtm, self.survey)), 150)
+        self.assertLess(self.step(out), 1)
+        np.testing.assert_allclose(out[:, 129], self.srtm[:, 129], atol=0.01)
+
+    def test_the_fill_and_the_inside_of_the_survey_are_left_alone(self):
+        out = dem.compose(self.survey, self.srtm, self.lon, self.lat, {"kinneret": -210, "dead_sea": -430})
+        np.testing.assert_array_equal(out[:, 130:], self.srtm[:, 130:])
+        np.testing.assert_array_equal(out[:, :30], self.survey[:, :30])
+
+    def test_where_the_two_agree_the_survey_keeps_almost_all_of_its_cells(self):
+        survey = np.where(np.isnan(self.survey), np.nan, self.srtm + 2)
+        weight = dem.blend_weight(survey, self.srtm, np.isnan(survey))
+        self.assertEqual(int((weight[0] > 0).sum()), dem.BLEND_CELLS[0])
+
+    def test_a_shore_is_not_blended(self):
+        sea = np.where(np.isnan(self.survey), 0, self.srtm)  # a cliff above the sea
+        out = dem.compose(self.survey, sea, self.lon * 0 + 34.8, self.lat * 0 + 32.3, {"kinneret": -210, "dead_sea": -430})
+        np.testing.assert_array_equal(out[:, :130], self.survey[:, :130])
+
+    def test_neighbouring_tiles_see_the_same_blend(self):
+        whole = dem.blend_weight(self.survey, self.srtm, np.isnan(self.survey))
+        cut = 130 - dem.BLEND_CELLS[-1] + 40
+        part = dem.blend_weight(self.survey[:, cut - dem.PAD if cut > dem.PAD else 0:], self.srtm[:, cut - dem.PAD if cut > dem.PAD else 0:], np.isnan(self.survey[:, cut - dem.PAD if cut > dem.PAD else 0:]))
+        np.testing.assert_allclose(part[:, -(260 - cut):], whole[:, cut:], atol=1e-6)
+
+    def test_distance_is_the_straight_line_up_to_its_limit(self):
+        mask = np.zeros((40, 40), bool)
+        mask[10, 10] = True
+        d = dem.distance_to(mask, 12)
+        self.assertAlmostEqual(float(d[13, 14]), 5, places=5)
+        self.assertGreaterEqual(float(d[39, 39]), 12)
+
+    def test_srtm_has_no_step_of_its_own_between_tiles(self):
+        # A plane, cut into tiles: 20 m a source cell, so 10 m a cell once enlarged.
+        real = dem.srtm_cells
+        dem.srtm_cells = lambda z, x, y: np.tile(np.arange(256, dtype=np.float32) * 20 + x * 256 * 20, (256, 1))
+        try:
+            row = np.hstack([dem.fetch_srtm(12, 0, 5), dem.fetch_srtm(12, 1, 5)])[100]
+            np.testing.assert_allclose(np.diff(row), 10, atol=0.01)
+            np.testing.assert_allclose(dem.fetch_srtm(12, 0, 5, 40)[100, -40:], dem.fetch_srtm(12, 1, 5)[100, :40], atol=0.01)
+        finally:
+            dem.srtm_cells = real
+
+    def test_the_golan_moves_only_when_it_is_out_of_place(self):
+        near, far = np.full(9, 2.0), np.full(9, 15.0)
+        self.assertTrue(dem.golan_is_displaced(far, near))
+        self.assertFalse(dem.golan_is_displaced(near, far))
+        with self.assertRaises(SystemExit):
+            dem.golan_is_displaced(far, far)
+
+    def test_the_golan_goes_east_and_north_and_the_rest_stays(self):
+        from rasterio.io import MemoryFile
+        from rasterio.transform import from_origin
+        from rasterio.warp import transform
+        z, x, y = 12, 2454, 1650  # across the meridian 35.69
+        lon, lat = dem.lonlat_grids(z, x, y, 40)
+        (w, e), (s_, n_) = transform("EPSG:4326", "EPSG:2039", [lon.min(), lon.max()], [lat.min(), lat.max()])
+        cols, rows = int((e - w) / 10) + 200, int((n_ - s_) / 10) + 200
+        grid = from_origin(w - 1000, n_ + 1000, 10, 10)
+        north = np.repeat((grid.f - 10 * (np.arange(rows) + 0.5))[:, None], cols, axis=1) - s_
+        with MemoryFile() as memory:
+            with memory.open(driver="GTiff", height=rows, width=cols, count=1, dtype="float32", crs="EPSG:2039", transform=grid, nodata=np.nan) as out:
+                out.write((north / 10).astype(np.float32), 1)  # height tells how far north a cell came from
+            with memory.open() as src:
+                plain = dem.warp_survey(src, z, x, y)
+                put_back = dem.warp_survey(src, z, x, y, 0, dem.golan_block(src))
+        lon, _ = dem.lonlat_grids(z, x, y)
+        west, east = lon < 35.6895, lon > 35.6925
+        np.testing.assert_array_equal(put_back[west], plain[west])
+        # Moved north by 73 m, a cell holds what was 73 m further south.
+        self.assertAlmostEqual(float(np.nanmean((put_back - plain)[east])), -7.3, places=1)
+        self.assertTrue(np.isnan(put_back[(lon > 35.6903) & (lon < 35.6912)]).all())
+
+    def test_the_arava_below_sea_level_is_land(self):
+        at = lambda lon, lat: float(dem.flatten_sea(np.array([[-90.0]]), np.array([[lon]]), np.array([[lat]]))[0, 0])
+        self.assertEqual(at(35.22, 30.65), -90)  # by Ein Yahav
+        self.assertEqual(at(34.90, 32.82), 0)    # the sea off Haifa
+        self.assertEqual(at(34.50, 31.70), 0)    # the sea off Ashkelon
 
 
 class TelAvivRecords(unittest.TestCase):
