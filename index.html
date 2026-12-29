@@ -13,13 +13,13 @@
   <body>
     <div id="map"></div>
     <script>
-      // The side panel: collapsed on a phone, otherwise as the visitor left it (src/panel.ts keeps "0..." for collapsed).
+      // The side panel: folded, unless the visitor left it open (src/panel.ts then keeps "1...") and this is no phone.
       // Decided here, before the panel is on screen, so it never shows and then goes.
       // ?ui=0: a link to the map alone (src/interface.ts).
       const bare = /[?&]ui=0(&|$)/.test(location.search);
       document.documentElement.classList.toggle('bare', bare);
-      let shut = bare || innerWidth <= 640;
-      try { shut ||= localStorage.getItem('israel-3d-panel')[0] === '0'; } catch { /* nothing kept, or storage is blocked */ }
+      let shut = true;
+      try { shut = bare || innerWidth <= 640 || localStorage.getItem('israel-3d-panel')[0] !== '1'; } catch { /* nothing kept, or storage is blocked */ }
       document.documentElement.dataset.panel = shut ? 'closed' : 'open';
       // A picture of the opening view, made by scripts/make-poster.mjs, on screen until the map can take its place.
       // A link to another view has a # in its address, and there is no picture of that.
@@ -64,7 +64,7 @@
       <ul id="search-results" role="listbox" hidden></ul>
     </div>
 
-    <button id="panel-toggle" type="button" data-i18n-label="panelToggle" aria-expanded="true" aria-controls="panel"></button>
+    <button id="panel-toggle" type="button" data-i18n-label="panelToggle" aria-expanded="false" aria-controls="panel"></button>
 
     <aside id="panel">
       <header>

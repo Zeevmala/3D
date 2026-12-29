@@ -62,6 +62,24 @@ test('docked right whatever the language: physical sides in the stylesheet, one 
   assert.match(html, /const beside = !shut && q\.get\('embed'\) !== '1' \? -145 : 0;/);
 });
 
+test('first paint: the panel starts folded, and open only for a visitor who left it open on a wide window', () => {
+  // The few lines of index.html that decide it, run as they stand.
+  const lines = /const bare = [\s\S]*?dataset\.panel = [^\n]*/.exec(html)[0];
+  const starts = ({ width = 1280, search = '', kept = null, blocked = false } = {}) => {
+    const documentElement = { dataset: {}, classList: { toggle() {} } };
+    const localStorage = { getItem() { if (blocked) throw new Error('blocked'); return kept; } };
+    new Function('document', 'location', 'innerWidth', 'localStorage', lines)({ documentElement }, { search }, width, localStorage);
+    return documentElement.dataset.panel;
+  };
+  assert.equal(starts(), 'closed', 'a first visit');
+  assert.equal(starts({ blocked: true }), 'closed', 'storage is blocked');
+  assert.equal(starts({ kept: '1pt' }), 'open', 'left open');
+  assert.equal(starts({ kept: '0pt' }), 'closed', 'left folded');
+  assert.equal(starts({ kept: '1pt', width: 390 }), 'closed', 'a phone');
+  assert.equal(starts({ kept: '1pt', search: '?ui=0' }), 'closed', 'a link to the map alone');
+  assert.match(html, /id="panel-toggle"[^>]*aria-expanded="false"/, 'and the button says so before the code arrives');
+});
+
 test('fitted views keep clear of the open panel on a wide window, and only then', () => {
   page({ width: 1280, panel: 'open' });
   assert.deepEqual(viewPadding(), { top: 30, bottom: 110, left: 30, right: 320 });
