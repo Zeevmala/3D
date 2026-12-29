@@ -19,6 +19,7 @@ npm run build      # typecheck + static build in dist/
 npm test           # unit tests (Node 22.18+)
 npm run budget     # after a build: fails if startup code grows past budget.json
 npm run render-check  # after a build: draws three views in a browser, fails if one is blank or over bench/budget.json
+npm run picture-check # after a build: draws the same views from this branch and from main, fails if one changed unannounced (docs/scorecard.md)
 npm run poster     # after a build: takes the picture shown while the map loads; run it when the opening view changes
 npm run score      # after a build: the plan's numbers, one per step (docs/scorecard.md); `-- --only drags,tags` for some of them
 npm run bench      # measures frame rate, load and memory on this computer, then on a phone (docs/scorecard.md)

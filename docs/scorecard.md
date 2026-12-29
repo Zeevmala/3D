@@ -83,6 +83,19 @@ two waves of downloads, so request counts and sizes from before that day can be 
 It also runs the check with the data withheld and fails if the check does *not* fail. It never judges a frame rate or a
 load time.
 
+## Did a view change?
+
+`npm run picture-check` (CI job `pictures`) draws the three check views twice, from this branch and from the commit it
+goes onto, and compares them pixel by pixel. A pixel has moved if a channel differs by more than 3 of 255, and a view is
+the same if at most 0.2% of its pixels moved. Drawn on the processor, two runs of the same page came out identical to
+the last bit, also with half the machine busy (29 December 2026), so the limit is room for a stray glyph and not for a
+tint: the paper colour moved by 6 of 255 is caught, and so is the relief lamp turned by 10 degrees, which every run tries.
+
+A change that is meant to alter a view says so in `bench/picture-changes.json`, as view name and reason. The check then
+fails if that view did *not* change. Before, after and a difference picture with the moved pixels in red are kept with
+the CI run. It says that something moved, not whether it is better. It compares code on the published data, so a new data
+release does not show here, and it sees three views at one size: what changes elsewhere on the map, it misses.
+
 ## The score
 
 `npm run score` prints one number for each step of the climbing plan of 27 December 2026, drawn on the processor, so none

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { KEYFRAMES, PATH_SECONDS, poseAt } from '../bench/path.mjs';
 import { startServer } from '../bench/server.mjs';
-import { breaches, buildingTone, changedShare, deltaE, frameStats, labOf, latinWords, pictureStats } from '../bench/stats.mjs';
+import { breaches, buildingTone, changedShare, deltaE, frameStats, labOf, latinWords, pictureDifference, pictureProblems, pictureStats } from '../bench/stats.mjs';
 
 test('the camera path passes through its keyframes, stops at both ends, and turns the short way', () => {
   for (const k of KEYFRAMES) {
@@ -38,6 +38,25 @@ test('a one-colour picture is told from a drawn one', () => {
   assert.ok(pictureStats(drawn).colours > 10);
   assert.equal(changedShare(blank, blank), 0);
   assert.ok(changedShare(blank, drawn) > 0.8);
+});
+
+test('two pictures differ when a tint moves by more than rounding, however quiet it is', () => {
+  const picture = (...greys) => Uint8Array.from(greys.flatMap((g) => [g, g, g, 255]));
+  assert.deepEqual(pictureDifference(picture(200, 90), picture(200, 90)), { movedShare: 0, worst: 0 });
+  assert.deepEqual(pictureDifference(picture(200, 90), picture(201, 87)), { movedShare: 0, worst: 3 });
+  assert.deepEqual(pictureDifference(picture(200, 90), picture(200, 84)), { movedShare: 0.5, worst: 6 });
+  assert.deepEqual(pictureDifference(picture(200, 90), picture(200)), { movedShare: 1, worst: 255 }, 'another size');
+});
+
+test('a view may change only when this change says so, and must then change', () => {
+  const moved = { country: 0, telaviv: 0.3, masada: 0.0001 };
+  assert.deepEqual(pictureProblems(moved, { telaviv: 'lighter shadows' }, {}), []);
+  assert.match(pictureProblems(moved, {}, {})[0], /^telaviv .*30/);
+  // A reason that was already there when the branch left belongs to an older change.
+  assert.match(pictureProblems(moved, { telaviv: 'lighter shadows' }, { telaviv: 'lighter shadows' })[0], /^telaviv/);
+  assert.match(pictureProblems(moved, { telaviv: 'x', masada: 'clearer cliffs' }, {})[0], /^masada .*not/);
+  assert.match(pictureProblems(moved, { telaviv: 'x', haifa: 'y' }, {})[0], /^haifa/);
+  assert.match(pictureProblems({ country: null }, {}, {})[0], /^country/);
 });
 
 test('the brightness of the buildings counts only the pixels they cover', () => {
