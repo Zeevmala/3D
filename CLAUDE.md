@@ -62,6 +62,8 @@ When the branch changes app files, the hook runs the app part of the gate (`npm 
 - `tests/`: both test suites. `bench/`: the render check and the benchmark (`docs/scorecard.md`).
 - `workers/ofek-proxy/`: the optional imagery proxy.
 - `docs/brain/DECISIONS.md`: decisions in force and questions still open.
+- `docs/cartography.md`: what a good map is here: nine criteria, the test and the source behind each, and
+  what has been measured on this map. Read it before a change to the look.
 - `.factory/review-checklist.md`: what a review blocks on.
 - `.claude/`: the stop hook and its settings.
 
