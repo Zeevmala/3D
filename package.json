@@ -14,6 +14,8 @@
     "bench": "npm run build && node bench/run.mjs",
     "score": "node bench/score.mjs",
     "render-check": "node bench/render-check.mjs",
+    "picture-check": "node bench/picture-check.mjs",
+    "portraits": "node bench/portraits.mjs",
     "layout-check": "node bench/layout-check.mjs"
   },
   "license": "MIT",
