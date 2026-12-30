@@ -293,7 +293,8 @@ void main() { outColour = vec4(0.0); }
 
 /**
  * The shadows on the ground. MapLibre has already drawn the ground, so this is a see-through sheet over it, darkened
- * where the sun is blocked. The sheet follows the same terrain heights, but not to the centimetre; so it is pulled
+ * where the sun is blocked: what is there is multiplied, so a road stays lighter than the ground beside it and nothing dark
+ * is ever made lighter. The sheet follows the same terrain heights, but not to the centimetre; so it is pulled
  * towards the camera for the depth test alone, and drawn before the buildings, which then cover it where they stand.
  */
 export const GROUND_VERTEX = /* glsl */ `
@@ -318,7 +319,10 @@ export const GROUND_FRAGMENT = /* glsl */ `
 precision highp float;
 precision highp int;
 uniform vec3 uEye;
-uniform float uShade;      // how dark full shadow is
+// What is left of each colour in full shadow on a clear afternoon. Only the sky lights it, so it leans to violet, as
+// the shade of the relief does.
+const vec3 SHADE_TINT = vec3(0.76, 0.74, 0.81);
+uniform float uShade;      // how much of that full shadow there is, 0 to 1
 uniform float uShadowFar;
 out vec4 outColour;
 in vec3 vWorld;
@@ -327,7 +331,7 @@ void main() {
   float shade = (1.0 - sunReaching(vWorld, vec3(0.0, 0.0, 1.0))) * uShade;
   shade *= 1.0 - smoothstep(0.75, 1.0, distance(vWorld, uEye) / uShadowFar);
   if (shade < 0.004) discard;
-  outColour = vec4(vec3(0.035, 0.05, 0.10) * shade, shade);
+  outColour = vec4(mix(vec3(1.0), SHADE_TINT, shade), 1.0);
 }
 `;
 
