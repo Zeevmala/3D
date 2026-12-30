@@ -68,6 +68,14 @@ held when this file was started, each with where it is stated.
   no reference pictures in the repository. Another version of Chrome may draw the same page slightly differently, so stored
   pictures would need a tolerance that hides a shifted tint. A view that is meant to change is named in
   `bench/picture-changes.json`. (`docs/scorecard.md`, "Did a view change?")
+- 2026-12-29: Summits, craters and parks come from the pinned Overture release, by the owner's yes. Road numbers were to come
+  from it too, but it has seven for the whole area, so they are read from OpenStreetMap by way id, through the Overpass
+  server the trails already use. (README, "Road numbers come from OpenStreetMap by way id")
+- 2026-12-29: Both languages draw the same places from the tiles, in one ranking. The Hebrew names no longer come from the
+  search index, which serves the search box alone. (README, "Names are ranked by population")
+- 2026-12-29: Where the survey ends on land it is blended into SRTM, never the other way round, because the survey's own edge
+  is the side that is wrong. The Golan block is moved 134 m east and 73 m north when the build measures that it is
+  displaced. (README, "The survey gives way at its own edge")
 
 ## Open
 

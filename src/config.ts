@@ -53,7 +53,7 @@ export interface Preset {
 export const PRESETS: Preset[] = [
   { id: 'tlv', he: 'תל אביב', en: 'Tel Aviv', center: [34.7895, 32.0745], zoom: 15.2, pitch: 62, bearing: -25 },
   { id: 'jlm', he: 'ירושלים', en: 'Jerusalem', center: [35.2305, 31.7767], zoom: 15.2, pitch: 62, bearing: 20 },
-  { id: 'haifa', he: 'חיפה', en: 'Haifa', center: [34.995, 32.81], zoom: 15.2, pitch: 65, bearing: 160 },
+  { id: 'haifa', he: 'חיפה', en: 'Haifa', center: [34.9965, 32.8138], zoom: 15.2, pitch: 65, bearing: 160 },
   { id: 'masada', he: 'מצדה וים המלח', en: 'Masada & Dead Sea', center: [35.3536, 31.3156], zoom: 13.2, pitch: 72, bearing: 70 },
   { id: 'ramon', he: 'מכתש רמון', en: 'Makhtesh Ramon', center: [34.84, 30.6], zoom: 11.4, pitch: 65, bearing: 35 },
   { id: 'kinneret', he: 'כנרת', en: 'Sea of Galilee', center: [35.59, 32.8], zoom: 11.2, pitch: 62, bearing: -10 },

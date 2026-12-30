@@ -1,13 +1,17 @@
 """Extract the Israel bounding box from Overture GeoParquet on S3 into slim GeoJSONSeq files.
 
-Only the attributes the map uses are kept, and names are reduced to English. A feature without an
-English name gets no name at all: the map is English-only by design.
+Only the attributes the map uses are kept. `name` is the English name and nothing else; places also carry
+`name_he`, so that both languages read the same places in the same ranking.
 
     python pipeline/01_overture_extract.py
+
+With OVERTURE_ARCHIVE set to a folder of <theme>-<type>.parquet files, those are read instead of S3: a cut of the
+pinned release, saved before Overture removes it.
 """
 from __future__ import annotations
 
 import os
+import re
 import sys
 import time
 
@@ -31,21 +35,35 @@ def s3() -> fs.S3FileSystem:
     return fs.S3FileSystem(**kw)
 
 
+def open_type(theme: str, typ: str) -> ds.Dataset:
+    archive = os.environ.get("OVERTURE_ARCHIVE")
+    if archive:
+        return ds.dataset(os.path.join(archive, f"{theme}-{typ}.parquet"), format="parquet")
+    return ds.dataset(f"{OVERTURE_BUCKET}/release/{OVERTURE_RELEASE}/theme={theme}/type={typ}/", filesystem=s3(), format="parquet")
+
+
+def first_name(name: str | None) -> str | None:
+    """OpenStreetMap writes two spellings as "Ma'ale Hever;Maale Hever"; a label shows the first."""
+    return next((part.strip() for part in (name or "").split(";") if part.strip()), None)
+
+
+def tagged_name(names: dict | None, lang: str) -> str | None:
+    """Overture `names`: {primary, common: [(lang, value)...], rules}. The common name in one language, if any."""
+    common = (names or {}).get("common") or []
+    return first_name(dict(common.items() if isinstance(common, dict) else common).get(lang))
+
+
+def hebrew_name(names: dict | None) -> str | None:
+    """The name tagged Hebrew, else the primary name when it is written in Hebrew letters."""
+    primary = first_name((names or {}).get("primary"))
+    return tagged_name(names, "he") or (primary if primary and re.search("[\u05d0-\u05ea]", primary) else None)
+
+
 def english_name(names: dict | None) -> str | None:
-    """Overture `names`: {primary, common: [(lang, value)...], rules}. Return the English one, if any."""
-    if not names:
-        return None
-    common = names.get("common")
-    if common:
-        items = common.items() if isinstance(common, dict) else common
-        for lang, value in items:
-            if lang == "en" and value:
-                return value
-    primary = names.get("primary")
-    # A primary name that is already plain Latin script (common for brands and for places mapped in English).
-    if primary and primary.isascii():
-        return primary
-    return None
+    """The name tagged English, else a primary name that is already plain Latin script (common for brands and for
+    places mapped in English)."""
+    primary = first_name((names or {}).get("primary"))
+    return tagged_name(names, "en") or (primary if primary and primary.isascii() else None)
 
 
 def clean(props: dict) -> dict:
@@ -56,8 +74,7 @@ def extract(theme: str, typ: str, columns: list[str], to_props, out_name: str, r
             geom_types: frozenset[str] | None = None) -> int:
     """Write one Overture type to GeoJSONSeq. `geom_types` keeps only those shapely geometry types."""
     W, S, E, N = box
-    path = f"{OVERTURE_BUCKET}/release/{OVERTURE_RELEASE}/theme={theme}/type={typ}/"
-    dataset = ds.dataset(path, filesystem=s3(), format="parquet")
+    dataset = open_type(theme, typ)
     # Row-group statistics on the bbox struct let Parquet skip almost every file and row group.
     flt = (
         (pc.field("bbox", "xmin") <= E) & (pc.field("bbox", "xmax") >= W)
@@ -171,8 +188,8 @@ PLACE_SUBTYPES = {"locality", "neighborhood", "macrohood"}
 
 
 def place_props(row: dict) -> dict | None:
-    name = english_name(row.get("names"))
-    if row.get("subtype") not in PLACE_SUBTYPES or not name:
+    name, name_he = english_name(row.get("names")), hebrew_name(row.get("names"))
+    if row.get("subtype") not in PLACE_SUBTYPES or not (name or name_he):
         return None
     lon, lat = row["bbox"]["xmin"], row["bbox"]["ymin"]
     inside = BBOX[0] <= lon <= BBOX[2] and BBOX[1] <= lat <= BBOX[3]
@@ -181,6 +198,7 @@ def place_props(row: dict) -> dict | None:
     prominence = ((row.get("cartography") or {}).get("prominence")) or 0
     return {
         "name": name,
+        "name_he": name_he,
         "subtype": row["subtype"],
         "class": row.get("class"),
         "population": row.get("population"),

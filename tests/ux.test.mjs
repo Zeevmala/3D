@@ -16,7 +16,6 @@ const { Governor } = await import('../src/closeup/governor.ts');
 const { Streets } = await import('../src/streets.ts');
 const { LABEL_LAYERS, buildStyle } = await import('../src/style.ts');
 const { STREET_BOUNDS } = await import('../src/config.ts');
-const { placesToGeoJson } = await import('../src/places-he.ts');
 const { prepareIndex } = await import('../src/tools/search-core.ts');
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
@@ -71,13 +70,10 @@ test('street sign: known places, the edge of the data, and calm at a junction', 
   assert.equal(at(100, 120, a).english, 'B');
 });
 
-test('Hebrew interface: every place label reads the Hebrew name, English stays as it was', () => {
-  const labels = (lang) => buildStyle(lang).layers.filter((l) => l.type === 'symbol' && l.id !== 'label-water');
-  assert.deepEqual(labels('he').map((l) => l.id).sort(), LABEL_LAYERS.filter((id) => id !== 'label-water').sort());
-  for (const l of labels('he')) assert.deepEqual([l.layout['text-field'], l.source], [['get', 'name_he'], 'places-he']);
-  for (const l of labels('en')) assert.deepEqual([l.layout['text-field'], l.source], [['get', 'name'], 'base12']);
-  const { features } = placesToGeoJson(prepareIndex(JSON.parse(read('../public/search-index.json'))).places);
-  assert.ok(features.every((f) => f.properties.name_he));
-  assert.ok(features.filter((f) => /[א-ת]/.test(f.properties.name_he)).length > features.length / 2);
-  console.log(`# Hebrew names: ${features.filter((f) => /[א-ת]/.test(f.properties.name_he)).length} of ${features.length} places`);
+test('Hebrew interface: every name reads the Hebrew one first, from the same tiles as the English', () => {
+  const names = (lang) => buildStyle(lang).layers.filter((l) => l.type === 'symbol' && !['label-water', 'label-road'].includes(l.id));
+  const same = ({ layout, filter, ...rest }) => rest;
+  assert.deepEqual(names('he').map(same), names('en').map(same), 'one source, one zoom, one look');
+  for (const l of names('he')) assert.match(JSON.stringify(l.layout['text-field']), /\["coalesce",\["get","name_he"\],\["get","name"\]\]/, l.id);
+  for (const l of names('en')) assert.doesNotMatch(JSON.stringify(l.layout['text-field']), /name_he/, l.id);
 });

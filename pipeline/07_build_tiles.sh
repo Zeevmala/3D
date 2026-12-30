@@ -4,6 +4,7 @@
 #   base.pmtiles       z5-14  everything the map draws before buildings, one archive, one header request:
 #       land_cover                                    z5-9     wide surround
 #       water, places                                 z5-12    wide surround
+#       landmarks, parks, park_names, road_refs       z7-12    (10_names.py)
 #       waterways, forest_reserves, sub_basins        z8-12    (the last two only when 04_moag_layers.py has run)
 #       roads (with kind=cycle bike tracks)           z6-14
 #       trails                                        z8-14    (only when 05_marked_trails.py has run)
@@ -41,6 +42,12 @@ PARTS+=("$TMP/roads.pmtiles")
 # -r1: never thin points by density; label collision is the renderer's job.
 $T -o "$TMP/places.pmtiles" -l places -Z5 -z12 -r1 --no-tile-size-limit --no-feature-limit "$SRC/places.geojsonl"
 PARTS+=("$TMP/places.pmtiles")
+# Names on the ground (10_names.py). Parks are drawn from z10, smoothed less than land cover: their edges are streets.
+$T -o "$TMP/landmarks.pmtiles" -l landmarks -Z8 -z12 -r1 --clip-bounding-box="$CONTEXT" --no-tile-size-limit --no-feature-limit "$SRC/landmarks.geojsonl"
+$T -o "$TMP/park_names.pmtiles" -l park_names -Z10 -z12 -r1 --clip-bounding-box="$CONTEXT" --no-tile-size-limit --no-feature-limit "$SRC/park_names.geojsonl"
+$T -o "$TMP/parks.pmtiles" -l parks -Z10 -z12 --clip-bounding-box="$CONTEXT" --coalesce --reorder --simplification=2 --no-tile-size-limit "$SRC/parks.geojsonl"
+$T -o "$TMP/road_refs.pmtiles" -l road_refs -Z7 -z12 --clip-bounding-box="$BBOX" --coalesce --reorder --simplification=6 --no-tile-size-limit "$SRC/road_refs.geojsonl"
+PARTS+=("$TMP/landmarks.pmtiles" "$TMP/park_names.pmtiles" "$TMP/parks.pmtiles" "$TMP/road_refs.pmtiles")
 # Rivers from z8, canals from z10, streams and wadis from z11 (per-feature minzoom). Names are not drawn.
 $T -o "$TMP/waterways.pmtiles" -l waterways -Z8 -z12 --clip-bounding-box="$CONTEXT" \
    --coalesce --reorder --simplification=4 --no-tile-size-limit --no-feature-limit \

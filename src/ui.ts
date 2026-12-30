@@ -213,7 +213,6 @@ export function initUi(map: MlMap, base: PMTiles, loader: TileLoader): void {
   addBuildingsWhenNeeded(map, applyBuildingVisibility);
   addCloseupWhenNeeded(map, loader);
   addStreetSignWhenNeeded(map);
-  if (getLang() === 'he') import('./places-he').then((places) => places.fillHebrewPlaces(map)).catch(failed);
 
   if (OFEK_ENABLED) {
     $('imagery-row').hidden = false;

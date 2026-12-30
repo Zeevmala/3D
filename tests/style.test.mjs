@@ -3,7 +3,6 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
-import { readFileSync } from 'node:fs';
 import { featureFilter, validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 
 // The app's modules import each other without a file extension (Vite resolves that); Node needs it spelled out.
@@ -47,7 +46,7 @@ test('every layer reads a source that exists, and base layers stop where their d
     if (layer.type !== 'background') assert.ok(style.sources[layer.source], `${layer.id}: unknown source ${layer.source}`);
   }
   // Layer inside base.pmtiles -> deepest zoom the pipeline builds it to (pipeline/07_build_tiles.sh).
-  const builtTo = { land_cover: 9, water: 12, places: 12, waterways: 12, forest_reserves: 12, sub_basins: 12, roads: 14, trails: 14 };
+  const builtTo = { land_cover: 9, water: 12, places: 12, waterways: 12, forest_reserves: 12, sub_basins: 12, roads: 14, trails: 14, landmarks: 12, parks: 12, park_names: 12, road_refs: 12 };
   for (const layer of style.layers) {
     const source = style.sources[layer.source];
     if (!source?.tiles?.includes(BASE_TILES)) continue;
@@ -79,7 +78,7 @@ test('a river or canal centre-line is never filled as if it were a lake', () => 
 
 test('a place is named once, in the tier its population gives it', () => {
   const labels = buildStyle('en').layers.filter((l) => l['source-layer'] === 'places');
-  const tier = (properties) => drawnBy(labels, 1, { subtype: 'locality', country: 'IL', ...properties }, 14);
+  const tier = (properties) => drawnBy(labels, 1, { name: 'Name', subtype: 'locality', country: 'IL', ...properties }, 14);
   assert.deepEqual(tier({ class: 'city', population: 882652 }), ['label-city']);
   assert.deepEqual(tier({ class: 'town', population: 251837 }), ['label-city-mid'], 'Ashdod, a town in OpenStreetMap');
   assert.deepEqual(tier({ class: 'city', population: 66618 }), ['label-city-small']);
@@ -89,13 +88,26 @@ test('a place is named once, in the tier its population gives it', () => {
   assert.deepEqual(tier({ class: 'city', population: 900000, country: 'SY' }), ['label-city-mid'], 'one tier back');
 });
 
-test('Hebrew tiers: every place has one, and the ranks they are cut at still mean what they did', () => {
-  const places = JSON.parse(readFileSync(new URL('../public/search-index.json', import.meta.url), 'utf8')).places;
-  // style.ts cuts the tiers by position in this file. If a rebuilt index moves these, move the cuts.
-  assert.deepEqual([0, 3, 4, 10, 14, 21, 4639].map((i) => places[i][1]), ['Amman', 'Tel-Aviv', 'Irbid', 'Eilat', 'Sakib', 'Tubas', 'Cairo']);
-  const labels = buildStyle('he').layers.filter((l) => l.source === 'places-he');
-  const wrong = places.filter(([, , , , kind], rank) => drawnBy(labels, 1, { kind, rank }, 14).length !== 1);
-  assert.deepEqual(wrong, []);
+test('a place has the same rank in both languages, and a Hebrew name is enough only in Hebrew', () => {
+  const tiers = (lang) => buildStyle(lang).layers.filter((l) => l['source-layer'] === 'places');
+  const places = [
+    { class: 'city', population: 882652 }, { class: 'town', population: 251837 }, { class: 'city', population: 66618 }, { class: 'city' },
+    { class: 'town' }, { class: 'village' }, { class: 'city', population: 900000, country: 'SY' },
+  ].map((p) => ({ subtype: 'locality', country: 'IL', name: 'Name', name_he: 'שם', ...p }));
+  for (const place of places) assert.deepEqual(drawnBy(tiers('he'), 1, place, 14), drawnBy(tiers('en'), 1, place, 14));
+  const hebrewOnly = { subtype: 'locality', class: 'village', name_he: 'שם' };
+  assert.deepEqual([drawnBy(tiers('en'), 1, hebrewOnly, 14), drawnBy(tiers('he'), 1, hebrewOnly, 14)], [[], ['label-village']]);
+});
+
+test('summits come in by rank, reserves are named and never filled', () => {
+  const { layers } = buildStyle('en');
+  const at = (sourceLayer, properties, zoom, type = 1) => drawnBy(layers.filter((l) => l['source-layer'] === sourceLayer), type, { name: 'Name', ...properties }, zoom);
+  assert.deepEqual([at('landmarks', { rank: 0 }, 8.4), at('landmarks', { rank: 0 }, 8.5)], [[], ['label-landmark']]);
+  assert.deepEqual([at('landmarks', { rank: 1 }, 10.9), at('landmarks', { rank: 1 }, 11)], [[], ['label-peak']]);
+  assert.deepEqual([at('landmarks', { rank: 2 }, 12.9), at('landmarks', { rank: 2 }, 13)], [[], ['label-peak']]);
+  assert.deepEqual([at('park_names', { kind: 'park' }, 12), at('park_names', { kind: 'reserve' }, 12)], [[], ['label-park']]);
+  // The pipeline puts city parks alone into this layer (pipeline/10_names.py); nothing else may fill green ground.
+  assert.deepEqual(layers.filter((l) => l.type === 'fill' && /park/.test(l['source-layer'])).map((l) => l['source-layer']), ['parks']);
 });
 
 test('road casings lie under every road, and the label switch covers every label', () => {

@@ -20,7 +20,7 @@ const LAYER = 'arzi2025_2026';
 const BOUNDS: [number, number, number, number] = [34.244, 29.481, 35.882, 33.296];
 
 /** Style layers that photography replaces. Buildings, labels and terrain stay. */
-export const LAYERS_UNDER_IMAGERY = ['relief-color', 'land-cover', 'hillshade', 'waterways', 'rivers', 'sea-beyond', 'water', 'shoreline', 'roads-minor-casing', 'roads-major-casing', 'roads-minor', 'rail', 'rail-dash', 'roads-major', 'buildings-flat'];
+export const LAYERS_UNDER_IMAGERY = ['relief-color', 'land-cover', 'hillshade', 'waterways', 'rivers', 'sea-beyond', 'water', 'shoreline', 'parks', 'roads-minor-casing', 'roads-major-casing', 'roads-minor', 'rail', 'rail-dash', 'roads-major', 'buildings-flat'];
 
 export function ofekSource(): RasterSourceSpecification {
   return {

@@ -81,7 +81,7 @@ else.
 | Close-up buildings | three.js in a MapLibre custom layer, from zoom 15 | MapLibre's own extrusions are one flat colour each and cannot cast shadows (checked in 6.22). Loaded on first use. |
 | Terrain | Own Terrarium tiles from the Survey of Israel 5 m contour layer (10 m DEM by omap.org.il) | Current and far more detailed than 30 m SRTM, which is used only outside the survey area. |
 | Buildings, water, land cover, roads, places | Own PMTiles cut from a pinned Overture Maps release | No dependency on someone else's tile hosting; only the attributes the map uses. |
-| Labels | English from the base tiles; in the Hebrew interface, Hebrew from `public/search-index.json`. Four seas and lakes are named in `src/style.ts`. Rubik via the style's `font-faces` | No glyph server. The tiles carry English names only. A place with no Hebrew name keeps its English one. |
+| Labels | English and Hebrew names from the base tiles. Four seas and lakes are named in `src/style.ts`. Rubik via the style's `font-faces` | No glyph server. A place with no Hebrew name keeps its English one. |
 | Build/hosting | Vite + TypeScript, GitHub Pages; data on an orphan `data` branch | Keeps ~350 MB of binaries out of `main`'s history. |
 
 ```
@@ -94,8 +94,9 @@ pipeline/    builds the data, in this order
   05_marked_trails.py      marked hiking and cycling trails (OpenStreetMap, through Overpass)  optional
   06_fuse_heights.py       one height, height_source and height_error per building
   07_build_tiles.sh        tippecanoe -> base.pmtiles and buildings.pmtiles
+  10_names.py              summits, craters, parks and road numbers -> landmarks, parks, park_names, road_refs
   08_search_index.py       Hebrew and English place names -> public/search-index.json (committed to main)
-  build_data.sh            steps 01 and 03 to 07 in one go, with a report; what the "Build map data" workflow runs
+  build_data.sh            steps 01, 10 and 03 to 07 in one go, with a report; what the "Build map data" workflow runs
 scripts/     pull-data.mjs for local development
 bench/       the benchmark and the render check; nothing in it is part of the published app
 tests/       npm test (app) and python -m unittest discover -s tests -p "test_*.py" (pipeline)
@@ -109,7 +110,8 @@ from [omap.org.il/help#dem](https://omap.org.il/help#dem). On Windows run it und
 ```bash
 pip install -r pipeline/requirements.txt
 python pipeline/01_overture_extract.py                       # ~2 min, 3.25 M buildings
-python pipeline/02_dem_tiles.py israel-dem-10m-itm.tif       # ~5 min
+python pipeline/10_names.py                                  # ~1 min
+python pipeline/02_dem_tiles.py israel-dem-10m-itm.tif       # ~10 min
 python pipeline/03_tlv_heights.py                            # optional, see below
 python pipeline/04_moag_layers.py                            # optional
 python pipeline/05_marked_trails.py                          # optional
@@ -160,9 +162,24 @@ opening view, run `npm run poster`.
 MapLibre closes an open line into a shape when a `fill` layer reads it. Without the polygon filter on the `water`
 layer the Nile Delta floods and the Yarkon becomes a lake.
 
-**Names are ranked by population, not by the word in the data.** OpenStreetMap calls Ashdod a town. English names
-use the population in the tiles. The Hebrew ones come from the search index, which carries only an order, so
-`src/style.ts` cuts its tiers by position in that file; a test fails if a rebuilt index moves them.
+**Names are ranked by population, not by the word in the data, and once for both languages.** OpenStreetMap calls
+Ashdod a town. The tiles carry `name` (English) and `name_he`, and both interfaces read the same places through the same
+filters. A place with no Hebrew name keeps its English one in the Hebrew interface; the other way round it stays unnamed.
+
+**A summit's height is shown only where the ground agrees.** Heights are OpenStreetMap's, metres above sea level.
+`10_names.py` compares each with SRTM around the point: 93% are within 25 m, the rest are mistakes or misplaced points (up to
+332 m off), and those summits keep their name and lose the number. The line under a name ends at the summit. City parks are
+filled green; nature reserves are only named, because green means plants and most of them are desert.
+
+**Road numbers come from OpenStreetMap by way id.** Overture keeps a number only where a road belongs to a mapped route,
+seven roads in the whole area. Its roads do name the OpenStreetMap ways they came from, so `10_names.py` reads the `ref` tag
+of those ways through Overpass. A road whose ways disagree gets no number.
+
+**The survey gives way at its own edge, and the Golan is put back in place.** The survey DEM's triangles run on past its last
+contour, so its outermost cells can be far off (286 m on Mount Hermon). `02_dem_tiles.py` blends the survey into SRTM over a
+strip inside that edge, as wide as the two disagree there. Everything the survey file has east of 35.69E also lies about
+145 m west and 75 m south of its true place: SRTM, 35 OpenStreetMap summits and streams derived from Copernicus GLO-30 all say
+so. The step measures the block against SRTM, moves it only if the move halves the mismatch, and stops if neither place fits.
 
 **The sea is patched outside the tiles.** The water tiles stop at 29.5 E and 35.8 N, but a wide window sees further.
 `public/sea-beyond.json` (`scripts/build-sea.py`) fills the gap, coarsely, below zoom 9. Widening the ocean in the
@@ -297,7 +314,8 @@ the right side in the map (`viewPadding`) and in the picture shown first (`index
   buildings are the ones with real data. Closing this gap is the main work ahead.
 - **The terrain is interpolated from 5 m contours**, so features under 5 m of relief are absent,
   and tiles stop at zoom 12 (about 16 m per pixel) to stay within what GitHub Pages hosts well.
-- **The terrain can step by one to three metres where survey data meets the SRTM fill.** The two are on
+- **The terrain changes its vertical reference where survey data meets the SRTM fill**, by one to three metres, spread
+  over the strip in which the survey gives way (at least four cells) and not in one step. The two are on
   different vertical references and neither is converted. At 13 benchmarks published by Steinberg and
   Tuchin (FIG Working Week 2009), Israeli levelled heights differ from EGM96 heights by -1.65 to
   +1.19 m, and EGM2008 minus EGM96 runs from -1.4 m along the Dead Sea to +2.5 m on the Egypt border
@@ -379,7 +397,8 @@ in that folder, and put `VITE_OFEK_TILE_URL=http://localhost:8787` in `.env.loca
   - The Survey of Israel's gov.il service page [for a licence to publish one of its products](https://www.gov.il/he/service/license-for-advertising-product-survey-of-israel) says that usage restrictions (copyright) apply to Survey of Israel products, as set out in the Survey's usage licence; that a product or part of one may be displayed only after receiving approval, with the Survey's copyright noted; that some products carry royalties; and that the service is for those who wish to publish a product or part of one "in literature or research, in print, on the internet or by other means of publication".
 - Vector data: [Overture Maps](https://overturemaps.org) release 2026-11-18.0, which includes © OpenStreetMap contributors (ODbL), Microsoft ML Buildings (CDLA-Permissive-2.0) and ESA WorldCover (CC BY 4.0).
 - Aerial imagery (optional): Ofek WMTS mosaic `arzi2025_2026`. Off unless the build gets the proxy address; see "Optional aerial imagery (Ofek)" above. Its capabilities list no fees or access constraints but give no licence or attribution terms, so public use still needs Ofek's confirmation.
-- Bike tracks and stream lines: OpenStreetMap, through the same Overture release.
+- Bike tracks, stream lines, summits, craters and parks: OpenStreetMap, through the same Overture release.
+- Road numbers: OpenStreetMap `ref` tags through the Overpass API (ODbL), under the credit the map already shows.
 - Search index (`public/search-index.json`): place names from the divisions theme of the same Overture release (© OpenStreetMap contributors, ODbL, among its sources). The file names its source in its `attribution` field.
 - Street names (`public/streets-tlv.json`): the transportation theme of the same Overture release (© OpenStreetMap contributors, ODbL). The file names its source in its `attribution` field.
 - Optional layers, present only if their pipeline step was run: marked trails from OpenStreetMap through the Overpass API (ODbL); forest reserves and drainage sub-basins from the Ministry of Agriculture's open GIS, which the ministry lists on data.gov.il under that site's open licence (credit required; the listing was read from a third party's notes and should be confirmed before publishing).
