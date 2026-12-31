@@ -8,7 +8,6 @@ import type { GeoJSONSource, LayerSpecification } from 'maplibre-gl';
 import { streamsFile } from '../config';
 import { getLang } from '../i18n';
 import { viewPadding } from '../panel';
-import { FIRST_LABEL_LAYER } from '../style';
 import { closeCard, el, openCard, rows, type Card } from './card';
 import type { ToolContext } from './context';
 import { FlowLayer } from './flow-layer';
@@ -76,7 +75,9 @@ function drawTrace(ctx: ToolContext, at: Position | null): void {
   if (map.getSource(SOURCE)) (map.getSource(SOURCE) as GeoJSONSource).setData(data);
   else {
     map.addSource(SOURCE, { type: 'geojson', data });
-    for (const layer of LAYERS) map.addLayer(layer, map.getLayer('streams-names') ? 'streams-names' : undefined);
+    const ground = ['buildings-flat', 'streams-flow'].find((id) => map.getLayer(id));
+    // A circle is no ground layer: see overlays.ts on what one costs between two that are.
+    for (const layer of LAYERS) map.addLayer(layer, layer.type === 'circle' ? 'streams-names' : ground);
   }
   setFlow();
 }
@@ -173,7 +174,7 @@ export function show(ctx: ToolContext, visible: boolean): void {
   }
   flow = new FlowLayer();
   flow.setRunning(isMoving());
-  map.addLayer(flow, FIRST_LABEL_LAYER);
+  map.addLayer(flow, 'streams-names');
   setFlow();
   if (!rivers.length) {
     read('rivers.json').then((r) => r.json()).then((lines: Position[][]) => { rivers = lines; setFlow(); })

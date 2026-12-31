@@ -311,7 +311,9 @@ test('streams: one drawing per stream, a click follows the rain, and switching o
   const map = new FakeMap();
   const ctx = makeContext(map, modules);
   const filter = ['==', ['get', 'subtype'], 'stream'];
-  map.addLayer({ id: 'waterways', filter });
+  map.addLayer({ id: 'waterways', type: 'line', filter });
+  map.addLayer({ id: 'buildings-flat', type: 'fill' });
+  map.addLayer({ id: 'label-hood', type: 'symbol' });
   const { OVERLAYS, giveContext, setOverlay } = await import('../src/overlays.ts');
   giveContext(ctx);
   const overlay = OVERLAYS.find((o) => o.id === 'streams');
@@ -340,6 +342,10 @@ test('streams: one drawing per stream, a click follows the rain, and switching o
   for (const expected of ['the Dead Sea', '8.8 km', 'Nahal Gimel', 'Where the line is dashed']) assert.ok(text(card()).includes(expected), `${expected} in: ${text(card())}`);
   const roles = () => map.getSource('rain').data.features.map((f) => f.properties.role);
   assert.deepEqual(roles(), ['stream', 'unsure', 'stream', 'overland', 'point']);
+
+  // MapLibre bakes each unbroken run of ground layers into textures of its own, so there is to be one run.
+  const draped = [...map.layers.values()].map((l) => ['background', 'fill', 'line'].includes(l.type));
+  assert.ok(draped.lastIndexOf(true) < draped.indexOf(false), [...map.layers.keys()].join());
 
   // The motion can be stopped, and the way shown whole.
   button('Pause the water').click();

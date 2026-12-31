@@ -2,6 +2,7 @@ import type { ExpressionSpecification, FilterSpecification, LayerSpecification, 
 import type { PMTiles } from 'pmtiles';
 import { BASE_TILES, DETAIL_BOUNDS, streamsFile } from './config';
 import { getLang, type Lang } from './i18n';
+import { FIRST_LABEL_LAYER } from './style';
 import type { ToolContext } from './tools/context';
 
 /**
@@ -243,7 +244,9 @@ function draw(map: MlMap, overlay: Overlay, visible: boolean): void {
       ...(overlay.attribution ? { attribution: overlay.attribution } : {}),
     });
     const before = overlay.below.find((layer) => map.getLayer(layer));
-    for (const layer of overlay.layers) map.addLayer(layer, before);
+    // Names go above everything that lies on the ground. MapLibre bakes each unbroken run of ground layers into a texture per
+    // terrain tile, so a name between two of them doubles the graphics memory.
+    for (const layer of overlay.layers) map.addLayer(layer, layer.type === 'symbol' ? FIRST_LABEL_LAYER : before);
     return;
   }
   for (const layer of overlay.layers) map.setLayoutProperty(layer.id, 'visibility', visible ? 'visible' : 'none');
