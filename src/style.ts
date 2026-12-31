@@ -43,9 +43,20 @@ export const HEIGHT_RAMP: [number, string][] = [
   [250, '#45264f'],
 ];
 export const UNKNOWN_HEIGHT_COLOR = '#d8d5cd';
+/**
+ * The plain blocks in the colours of the close-up city (closeup/), so that it does not change colour at zoom 15: the
+ * whitewash and plaster of buildings whose height is known, and the grey of the others. Matched by `npm run score`.
+ */
+const PLASTER_COLOR = '#f2ebdf';
+export const PLASTER_UNKNOWN_COLOR = '#c8c2b6';
+/** Offices of more than seven floors, which get a glass front up close (closeup/facades.ts). */
+const GLASS_COLOR = '#b9c3c8';
 
-/** The map's own lighting. The sun slider (tools/sun-tool.ts) changes these three and puts them back. */
-export const DEFAULT_LIGHT: LightSpecification = { anchor: 'map', position: [1.3, 241.5, 52.4], intensity: 0.45 };
+/**
+ * The map's own lighting. The sun slider (tools/sun-tool.ts) changes direction and strength and puts them back. What a
+ * wall in shade still gets comes from the sky, so it is a little violet, like the shade of the relief.
+ */
+export const DEFAULT_LIGHT: LightSpecification = { anchor: 'map', position: [1.3, 241.5, 52.4], intensity: 0.45, 'ambient-color': '#eff0f9' };
 /**
  * Degrees clockwise from north: relief is lit from the north-west, as mapmakers have it, or valleys look like ridges.
  * One lamp. Three at once (`multidirectional`) looked softer and made every redraw of the ground a third slower.
@@ -84,12 +95,10 @@ const buildingHeight: ExpressionSpecification = [
 
 const buildingBase: ExpressionSpecification = ['to-number', ['get', 'min_height'], 0];
 
-const buildingColor: ExpressionSpecification = [
-  'case',
-  hasMeasuredHeight,
-  ['interpolate', ['linear'], buildingHeight, ...HEIGHT_RAMP.flat()],
-  UNKNOWN_HEIGHT_COLOR,
-];
+/** The colour of the plain blocks: the city's own, or with the facades switched off the legend's height colours. */
+export const buildingColor = (facades: boolean): ExpressionSpecification => facades
+  ? ['case', ['!', hasMeasuredHeight], PLASTER_UNKNOWN_COLOR, ['all', ['in', ['get', 'class'], ['literal', ['office', 'commercial']]], ['>', buildingHeight, 7.5 * METRES_PER_FLOOR]], GLASS_COLOR, PLASTER_COLOR]
+  : ['case', hasMeasuredHeight, ['interpolate', ['linear'], buildingHeight, ...HEIGHT_RAMP.flat()], UNKNOWN_HEIGHT_COLOR];
 
 function fontUrl(file: string): string {
   return new URL(`fonts/${file}`, document.baseURI).href;
@@ -290,7 +299,8 @@ export function buildStyle(lang: Lang = 'en'): StyleSpecification {
     layers: [
       { id: 'background', type: 'background', paint: { 'background-color': PAPER } },
       {
-        // Paper by the sea, ochre in the hills, and below sea level a rose that belongs to the Jordan Rift alone.
+        // Paper by the sea, ochre in the hills, and below sea level a rose that belongs to the Jordan Rift alone. It leans
+        // to blue so that readers who do not tell red from green still tell it from the ochre (tests/colour.test.mjs).
         // No green: a tint must not promise plants. That is land cover's to say.
         id: 'relief-color',
         type: 'color-relief',
@@ -300,10 +310,10 @@ export function buildStyle(lang: Lang = 'en'): StyleSpecification {
             'interpolate',
             ['linear'],
             ['elevation'],
-            -430, '#dcb29c',
-            -370, '#e8c9b6',
-            -250, '#edd5c5',
-            -50, '#f1e5da',
+            -430, '#c9adb4',
+            -370, '#d6c0c6',
+            -250, '#e3d2d6',
+            -50, '#efe5e4',
             20, PAPER,
             300, '#f3ecdc',
             650, '#f0e3ca',
@@ -424,7 +434,18 @@ export function buildingsSource(): VectorSourceSpecification {
 }
 
 /** Building layers in draw order, inserted below the labels by buildings.ts. */
-export function buildingLayers(): LayerSpecification[] {
+export function buildingLayers(facades: boolean): LayerSpecification[] {
+  const solid = {
+    'fill-extrusion-color': buildingColor(facades),
+    'fill-extrusion-height': buildingHeight,
+    'fill-extrusion-base': buildingBase,
+    'fill-extrusion-opacity': 1,
+    // Not the gradient: it shades a wall by the building's height. Less sky reaches the foot of a wall than its top, and
+    // the close-up walls darken over the same 9 m.
+    'fill-extrusion-vertical-gradient': false,
+    'fill-extrusion-ambient-occlusion-wall-intensity': 0.45,
+    'fill-extrusion-ambient-occlusion-wall-radius': 9,
+  };
   return [
     {
       // Flat footprints for the overview; extrusion starts at z14 where every footprint is present.
@@ -444,13 +465,7 @@ export function buildingLayers(): LayerSpecification[] {
       minzoom: BUILDINGS_3D_MINZOOM,
       // A building with parts is drawn by its parts; drawing both would double the volume.
       filter: ['!=', ['get', 'has_parts'], true],
-      paint: {
-        'fill-extrusion-color': buildingColor,
-        'fill-extrusion-height': buildingHeight,
-        'fill-extrusion-base': buildingBase,
-        'fill-extrusion-opacity': 1,
-        'fill-extrusion-vertical-gradient': true,
-      },
+      paint: solid,
     },
     {
       id: 'building-parts-3d',
@@ -458,13 +473,7 @@ export function buildingLayers(): LayerSpecification[] {
       source: 'buildings',
       'source-layer': 'building_part',
       minzoom: BUILDINGS_3D_MINZOOM,
-      paint: {
-        'fill-extrusion-color': buildingColor,
-        'fill-extrusion-height': buildingHeight,
-        'fill-extrusion-base': buildingBase,
-        'fill-extrusion-opacity': 1,
-        'fill-extrusion-vertical-gradient': true,
-      },
+      paint: solid,
     },
   ];
 }

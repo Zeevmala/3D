@@ -64,6 +64,20 @@ held when this file was started, each with where it is stated.
   owner accepted five startup files instead of four and 31 requests on the opening view instead of 30, for a startup
   limit of 360 KB instead of 472. Its MLT tile decoder stays in, though our tiles do not use it (about 17 KB). (README,
   "MapLibre is built from its source")
+- 2026-12-29: Buildings wear the same plaster at every zoom, and the height colours are a choice in the panel. Before, the
+  city turned from orange to grey at zoom 15. The far blocks are matched to the close-up ones by measurement, and the legend
+  explains the height colours only while the map shows them. (README, "The city has one set of colours")
+- 2026-12-29: The rose below sea level leans to blue. From -430 to -250 m it stays at least 5 apart (CAM02-UCS) from every
+  land colour above 100 m, for normal vision and for both kinds of red-green blindness. (README, "The colours each say one
+  thing")
+- 2026-12-29: MapLibre goes to 6.23, with the owner's yes, for wall shading and ambient light on the plain blocks. The wall
+  shading is marked experimental there, so read its changelog before the next upgrade. (`src/style.ts`)
+- 2026-12-29: The relief lamp stays at 315 degrees, fixed to the map. In blind pairs on today's map, graded by four runs of
+  one model, neither 337.5 degrees (18 of 32 picks, all "slight") nor a lamp fixed to the screen (8 of 20) was preferred.
+  (`HILLSHADE_DIRECTION` in `src/style.ts`)
+- 2026-12-29: The buildings source has its own rule for tile depth, because MapLibre's asks for coarser tiles far away and
+  the archive has none. Coarser building tiles would be the other way, and need a data rebuild. (README, "Building tiles do
+  not thin out with distance")
 - 2026-12-29: Streams come from Zeevmala/3D-hydrology and are drawn only where this map's own terrain, or on flat ground
   OpenStreetMap, bears them out; elsewhere the OpenStreetMap line stays. `pipeline/09_streams.py` runs again after every
   change of the terrain, and the thresholds are not tuned to bring back the Golan, whose terrain is misplaced. The files are

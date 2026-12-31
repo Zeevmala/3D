@@ -6,7 +6,7 @@ import { applyLang, getLang, setLang, t } from './i18n';
 import { hidePanelOnPhone, viewPadding } from './panel';
 import type { Quality } from './quality';
 import { LAYERS_UNDER_IMAGERY, OFEK_ENABLED, OFEK_LAYER_ID } from './ofek';
-import { BUILDING_LAYERS, BUILDINGS_3D_MINZOOM, CLOSEUP_MINZOOM, HEIGHT_RAMP, LABEL_LAYERS, QUERYABLE_BUILDING_LAYERS, UNKNOWN_HEIGHT_COLOR } from './style';
+import { BUILDING_LAYERS, BUILDINGS_3D_MINZOOM, CLOSEUP_MINZOOM, HEIGHT_RAMP, LABEL_LAYERS, PLASTER_UNKNOWN_COLOR, QUERYABLE_BUILDING_LAYERS, UNKNOWN_HEIGHT_COLOR } from './style';
 import { onSettings, pixelRatio, setSettings, settings } from './settings';
 import type { TileLoader } from './tiles';
 import type { ToolContext, ToolModules } from './tools/context';
@@ -93,7 +93,10 @@ function renderPresets(map: MlMap): void {
   }
 }
 
+/** The height colours are explained only while the map shows them; the grey of an unknown height always is. */
 function renderLegend(): void {
+  $('legend-ramp').hidden = $('legend-ticks').hidden = settings.facades;
+  $('legend-unknown').style.background = settings.facades ? PLASTER_UNKNOWN_COLOR : UNKNOWN_HEIGHT_COLOR;
   const max = HEIGHT_RAMP[HEIGHT_RAMP.length - 1][0];
   const stops = HEIGHT_RAMP.map(([h, c]) => `${c} ${(h / max) * 100}%`).join(', ');
   // The ramp reads low-to-high left-to-right in both languages, matching the LTR tick labels.
@@ -105,7 +108,6 @@ function renderLegend(): void {
       return s;
     }),
   );
-  $('legend-unknown').style.background = UNKNOWN_HEIGHT_COLOR;
 }
 
 export function initUi(map: MlMap, base: PMTiles, loader: TileLoader): void {
@@ -186,6 +188,7 @@ export function initUi(map: MlMap, base: PMTiles, loader: TileLoader): void {
   const buildingsBox = $<HTMLInputElement>('toggle-buildings');
   const facadesBox = $<HTMLInputElement>('toggle-facades');
   facadesBox.checked = settings.facades;
+  onSettings(renderLegend);
   facadesBox.addEventListener('change', () => setSettings({ facades: facadesBox.checked }));
   const quality = $<HTMLSelectElement>('quality');
   quality.value = settings.quality;

@@ -98,7 +98,7 @@ output { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
 input[type='range'] { width: 100%; height: 24px; accent-color: var(--accent); margin: 6px 0 10px; }
 #quality-row { margin-block-end: 6px; }
 #quality { font: inherit; color: inherit; padding: 4px 8px; min-height: 30px; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
-.check[hidden], details[hidden], .hint[hidden] { display: none; }
+.check[hidden], details[hidden], .hint[hidden], #legend-ticks[hidden] { display: none; }
 .check { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; padding: 4px 0; }
 .check input { accent-color: var(--accent); width: 16px; height: 16px; }
 
