@@ -28,10 +28,12 @@ async function check(name, view) {
   page.on('pageerror', (e) => errors.push(`script: ${e.message}`));
   // Terrain past the survey area answers 404 on purpose (README), so failed downloads are not errors here.
   page.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) errors.push(`console: ${m.text().slice(0, 300)}`); });
-  await page.goto(`http://127.0.0.1:${server.port}/?bench=check&meter=1${view.hash}`);
+  await page.goto(`http://127.0.0.1:${server.port}/?bench=check&meter=1${view.query ?? ''}${view.hash}`);
   const ready = page.waitForFunction(() => window.__bench, null, { timeout: 30000 });
   await ready;
-  const liveMs = await page.evaluate((ms) => window.__bench.live(ms), selfTest ? 15000 : 90000);
+  let liveMs = await page.evaluate((ms) => window.__bench.live(ms), selfTest ? 15000 : 90000);
+  // An optional layer named in the address is added after the first whole picture.
+  if (view.water && liveMs !== null && !(await page.waitForFunction(() => window.map.getLayer('streams-flow'), null, { timeout: 15000 }).then(() => page.evaluate(() => window.__bench.settle(60000)), () => false))) liveMs = null;
   const values = { requests: server.log.length, mb: Math.round(server.log.reduce((s, r) => s + r.bytes, 0) / 1e4) / 100 };
   Object.assign(values, await page.evaluate(() => window.__bench.picture()));
   const gpu = await page.evaluate(() => { const m = window.__glMeter; return { gpuMb: Math.round((m.bufferBytes + m.textureBytes + m.renderbufferBytes) / 1e6) }; });
@@ -47,6 +49,16 @@ async function check(name, view) {
       // Middle of the view, and what a zoom difference does at its side.
       return Math.round(Math.hypot((x / 512 - own[0]) * px, (y / 512 - own[1]) * px) + Math.abs(2 ** (zoom - map.getZoom()) - 1) * innerWidth / 2);
     });
+  }
+  if (view.water) {
+    // Two pictures of a camera at rest: they differ where water moves, and nowhere once it is paused.
+    Object.assign(values, await page.evaluate(async () => {
+      const moved = async () => { await window.__bench.keep(); await new Promise((done) => setTimeout(done, 700)); return (await window.__bench.changedSinceKept()).buildingShare; };
+      const movingShare = await moved();
+      document.querySelector('.streams-motion')?.click();
+      await new Promise((done) => setTimeout(done, 300));
+      return { movingShare, pausedShare: await moved(), streamLines: map.getLayer('streams') ? map.queryRenderedFeatures({ layers: ['streams', 'streams-rivers'] }).length : 0 };
+    }));
   }
   if (view.city) {
     // The picture must change when the buildings are switched off, or no building was in it.

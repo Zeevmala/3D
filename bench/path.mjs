@@ -38,6 +38,8 @@ export const VIEWS = {
   country: { hash: '', city: false },
   telaviv: { hash: '#15.8/32.0779/34.7741/-20/60', city: true },
   masada: { hash: '#13.2/31.3156/35.3536/70/72', city: false },
+  // Where the Jordan's three sources meet: rivers with moving water, and streams that stand still.
+  streams: { query: '&layers=buildings,labels,streams', hash: '#13/33.18/35.62/0/55', city: false, water: true },
 };
 /** The view both the startup numbers and the in-view shares are taken at. */
 export const CITY_HASH = VIEWS.telaviv.hash;

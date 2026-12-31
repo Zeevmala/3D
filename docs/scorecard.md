@@ -86,7 +86,7 @@ load time.
 
 ## Did a view change?
 
-`npm run picture-check` (CI job `pictures`) draws the three check views twice, from this branch and from the commit it
+`npm run picture-check` (CI job `pictures`) draws the four check views twice, from this branch and from the commit it
 goes onto, and compares them pixel by pixel. A pixel has moved if a channel differs by more than 3 of 255, and a view is
 the same if at most 0.2% of its pixels moved. Drawn on the processor, two runs of the same page came out identical to
 the last bit, also with half the machine busy (29 December 2026), so the limit is room for a stray glyph and not for a
@@ -95,7 +95,7 @@ tint: the paper colour moved by 6 of 255 is caught, and so is the relief lamp tu
 A change that is meant to alter a view says so in `bench/picture-changes.json`, as view name and reason. The check then
 fails if that view did *not* change. Before, after and a difference picture with the moved pixels in red are kept with
 the CI run. It says that something moved, not whether it is better. It compares code on the published data, so a new data
-release does not show here, and it sees three views at one size: what changes elsewhere on the map, it misses.
+release does not show here, and it sees four views at one size: what changes elsewhere on the map, it misses.
 
 ## Pictures to grade by
 
@@ -123,6 +123,8 @@ First reading, 28 December 2026. Before is `16d1fe2`, after is the end of stage 
 | 4 | Screen covered on a first visit, 1280 x 720 | 23.2% | 22.1% with the side panel open; 2.3% since it starts folded (29 December) |
 | 5 | Overlaps with a tool open, at three widths | 2 | 0 |
 | 5 | English words in Hebrew cards and popups | 18 | 0 |
+| Sprint 4 | Stream length on the valley floor of the map's own terrain | not drawn | 92.0% (90% where the ground is uneven; 29 December) |
+| Sprint 4 | Known places whose rain is traced to the right sea | no trace | 12 of 12 (29 December) |
 | 11 | Startup code | 471.7 KB in 4 files (`131d4af`) | 351.0 KB in 5 files (29 December) |
 
 Step 2 of the sprint of 29 December 2026, one set of city colours. Before is `5410142`, after is that change; every other

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# The whole data build except terrain: Overture extract, the optional outside sources, height fusion, tiles.
+# The whole data build except terrain: Overture extract, the optional outside sources, height fusion, tiles, streams.
+# The streams are measured against the terrain, so they are built only when OUT_DIR/terrain/12 is there.
 # This is what .github/workflows/data.yml runs; it works the same on any machine that can reach the sources.
 #
 #   PUBLISH       optional sources allowed into the output, comma separated: trails, moag, tlv.
@@ -74,3 +75,10 @@ if [[ "$removed" == "1" ]]; then
 fi
 ./07_build_tiles.sh
 python build_report.py archives "$OUT_DIR/base.pmtiles" "$OUT_DIR/buildings.pmtiles" | tee -a "$SUMMARY"
+if [[ -d "$OUT_DIR/terrain/12" ]]; then
+  python 09_streams.py
+  python build_report.py streams | tee -a "$SUMMARY"
+else
+  say "- Streams: **not built**, there is no terrain in $OUT_DIR"
+  echo "::warning::The streams were not built: no terrain in $OUT_DIR"
+fi

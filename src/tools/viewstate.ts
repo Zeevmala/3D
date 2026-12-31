@@ -11,7 +11,7 @@
  *   &mode=explore                   Explore mode is on; left out for the grab hand
  *   &ui=0                           the map alone, with a handle that brings the interface back
  */
-export const LAYER_IDS = ['buildings', 'labels', 'imagery', 'trails', 'bike', 'forest', 'basins'] as const;
+export const LAYER_IDS = ['buildings', 'labels', 'imagery', 'trails', 'bike', 'forest', 'basins', 'streams'] as const;
 export type LayerId = (typeof LAYER_IDS)[number];
 export const DEFAULT_LAYERS: readonly LayerId[] = ['buildings', 'labels'];
 

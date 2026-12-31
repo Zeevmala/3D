@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FakeElement, FakeMap, makeContext, resetPage, text, wait } from './helpers/page.mjs';
 import { Popup } from './helpers/maplibre-stub.mjs';
+import { encodeLookup, encodeNetwork, FIT, LOOKUP, NETWORK } from './helpers/streams.mjs';
 
 resetPage();
 const modules = {
@@ -16,6 +17,7 @@ const modules = {
   tour: () => import('../src/tools/tour.ts'),
   share: () => import('../src/tools/share.ts'),
   image: () => import('../src/tools/snapshot.ts'),
+  streams: () => import('../src/tools/streams.ts'),
 };
 const { closeCard } = await import('../src/tools/card.ts');
 const { distance, formatDistance } = await import('../src/tools/geodesy.ts');
@@ -294,6 +296,78 @@ test('click-for-info: one box query on visible layers, values written as text', 
   assert.equal(Popup.open.length, 1);
   assert.equal(map.called('queryRenderedFeatures').length, 1);
   assert.ok(text(Popup.open[0].content).includes("What's here"));
+});
+
+test('streams: one drawing per stream, a click follows the rain, and switching off puts everything back', async () => {
+  resetPage();
+  const asked = [];
+  const files = { 'network.bin.gz': encodeNetwork(NETWORK), 'lookup.bin.gz': encodeLookup(LOOKUP), 'fit.bin.gz': FIT.buffer };
+  let broken = false;
+  globalThis.fetch = async (url) => {
+    const name = new URL(url).pathname.split('/').at(-1);
+    asked.push(name);
+    return { ok: !broken, status: broken ? 503 : 200, arrayBuffer: async () => files[name].slice(0), json: async () => [[[35, 31.9], [35.1, 31.8]]] };
+  };
+  const map = new FakeMap();
+  const ctx = makeContext(map, modules);
+  const filter = ['==', ['get', 'subtype'], 'stream'];
+  map.addLayer({ id: 'waterways', type: 'line', filter });
+  map.addLayer({ id: 'buildings-flat', type: 'fill' });
+  map.addLayer({ id: 'label-hood', type: 'symbol' });
+  const { OVERLAYS, giveContext, setOverlay } = await import('../src/overlays.ts');
+  giveContext(ctx);
+  const overlay = OVERLAYS.find((o) => o.id === 'streams');
+
+  setOverlay(map, overlay, true);
+  await wait(30);
+  assert.deepEqual(map.getFilter('waterways'), ['literal', false], 'the base map gives its stream lines up');
+  assert.ok(map.getLayer('streams') && map.getLayer('streams-flow'));
+  assert.deepEqual(asked, ['rivers.json'], 'the 6 MB behind the trace wait for the first click');
+  assert.ok(text(card()).includes('dry most of the year'), text(card()));
+
+  // Click-for-info hands its click over. The first try fails and says so; the next one asks again.
+  const info = await modules.info();
+  const queries = map.called('queryRenderedFeatures').length;
+  broken = true;
+  const logged = console.error;
+  console.error = () => {};
+  info.showInfo(ctx, map.clickAt(35.05, 31.95));
+  await wait(30);
+  console.error = logged;
+  assert.ok(text(card()).includes('did not load'), text(card()));
+  broken = false;
+  info.showInfo(ctx, map.clickAt(35.05, 31.95));
+  await wait(30);
+  assert.equal(map.called('queryRenderedFeatures').length, queries);
+  for (const expected of ['the Dead Sea', '8.8 km', 'Nahal Gimel', 'Where the line is dashed']) assert.ok(text(card()).includes(expected), `${expected} in: ${text(card())}`);
+  const roles = () => map.getSource('rain').data.features.map((f) => f.properties.role);
+  assert.deepEqual(roles(), ['stream', 'unsure', 'stream', 'overland', 'point']);
+
+  // MapLibre bakes each unbroken run of ground layers into textures of its own, so there is to be one run.
+  const draped = [...map.layers.values()].map((l) => ['background', 'fill', 'line'].includes(l.type));
+  assert.ok(draped.lastIndexOf(true) < draped.indexOf(false), [...map.layers.keys()].join());
+
+  // The motion can be stopped, and the way shown whole.
+  button('Pause the water').click();
+  assert.ok(button('Move the water'));
+  button('Show the whole way').click();
+  assert.deepEqual(map.called('fitBounds').at(-1)[1], [[35.05, 31.5], [35.5, 31.95]]);
+
+  // The sea answers, and draws no line.
+  info.showInfo(ctx, map.clickAt(35.35, 31.95));
+  await wait(10);
+  assert.ok(text(card()).includes('Nothing to follow'), text(card()));
+  assert.deepEqual(roles(), ['point']);
+
+  setOverlay(map, overlay, false);
+  await wait(10);
+  assert.equal(document.querySelector('#tool-card'), null);
+  assert.deepEqual(map.getFilter('waterways'), filter);
+  assert.equal(map.getSource('rain'), undefined);
+  assert.equal(map.getLayer('streams-flow'), undefined);
+  // Info answers for itself again.
+  info.showInfo(ctx, map.clickAt(35.05, 31.95));
+  assert.ok(map.called('queryRenderedFeatures').length > queries);
 });
 
 test('search: the index loads once, results follow the typing, Enter flies there', async () => {

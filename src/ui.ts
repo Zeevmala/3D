@@ -54,7 +54,7 @@ async function renderOverlays(map: MlMap, base: PMTiles): Promise<void> {
     input.dataset.layer = overlay.id;
     input.addEventListener('change', () => setOverlay(map, overlay, input.checked));
     const text = document.createElement('span');
-    text.textContent = t(overlay.label);
+    text.textContent = overlay.label[getLang()];
     label.append(input, ' ', text);
     box.append(label);
   }

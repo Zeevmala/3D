@@ -61,14 +61,17 @@ const contents = (dist) => readdirSync(dist, { recursive: true, withFileTypes: t
   .map((f) => `${f.slice(dist.length)}\n${readFileSync(f, 'base64')}`).join('\n');
 
 /** Draw one view of one build. `touch` runs in the page before the picture is taken. */
-async function draw(browser, dist, hash, touch) {
+async function draw(browser, dist, { query = '', hash, water }, touch) {
   const server = await startServer({ ...paths, dist });
-  const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+  // Moving water stands still for someone who asked for less motion, and so in two pictures alike.
+  const page = await browser.newPage({ viewport: { width: 960, height: 540 }, reducedMotion: water ? 'reduce' : 'no-preference' });
   try {
     // Full quality, because `auto` draws less on a machine that happens to be slow.
-    await page.goto(`http://127.0.0.1:${server.port}/?bench=check&quality=high${hash}`);
+    await page.goto(`http://127.0.0.1:${server.port}/?bench=check&quality=high${query}${hash}`);
     await page.waitForFunction(() => window.__bench, null, { timeout: 30000 });
     if ((await page.evaluate(() => window.__bench.live(90000))) === null) return null;
+    // An optional layer comes after the first whole picture. A build that does not have it is drawn without.
+    if (water) await page.waitForFunction(() => window.map.getLayer('streams-flow'), null, { timeout: 10000 }).then(() => page.waitForTimeout(1000), () => {});
     if (touch) await page.evaluate(touch);
     if (!(await page.evaluate(() => window.__bench.settle(60000)))) return null;
     return await page.screenshot();
@@ -128,9 +131,9 @@ try {
     console.log('     Both commits build the same files, so only the self-test is drawn.');
     for (const [name] of views) moved[name] = 0;
   } else {
-    for (const [name, { hash }] of views) {
+    for (const [name, view] of views) {
       // One after the other: side by side they share one processor and time out on a slow runner.
-      const [a, b] = [await draw(browser, dist, hash), await draw(browser, paths.dist, hash)];
+      const [a, b] = [await draw(browser, dist, view), await draw(browser, paths.dist, view)];
       if (a) writeFileSync(join(OUT, `${name}-before.png`), a);
       if (b) writeFileSync(join(OUT, `${name}-after.png`), b);
       if (name === 'country') plain = a;
@@ -143,9 +146,9 @@ try {
     }
   }
   // A check that cannot fail proves nothing. The same page twice must match, and a quiet change must not.
-  plain ??= await draw(browser, dist, VIEWS.country.hash);
-  const again = await draw(browser, dist, VIEWS.country.hash);
-  const nudged = await draw(browser, dist, VIEWS.country.hash, nudge);
+  plain ??= await draw(browser, dist, VIEWS.country);
+  const again = await draw(browser, dist, VIEWS.country);
+  const nudged = await draw(browser, dist, VIEWS.country, nudge);
   if (!plain || !again || !nudged) throw new Error('Self-test: the opening view never finished loading.');
   const noise = (await compare(browser, plain, again)).movedShare;
   const quiet = (await compare(browser, plain, nudged)).movedShare;

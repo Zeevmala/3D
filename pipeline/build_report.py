@@ -2,6 +2,7 @@
 
     python pipeline/build_report.py archives public/data/base.pmtiles public/data/buildings.pmtiles
     python pipeline/build_report.py heights          # reads data-work/heights_report.json
+    python pipeline/build_report.py streams          # reads public/data/streams/report.json
 
 The heights report is counts and error statistics only; it never prints a footprint or one building's height.
 """
@@ -13,7 +14,7 @@ import os
 import struct
 import sys
 
-from config import WORK_DIR
+from config import OUT_DIR, WORK_DIR
 
 
 def archive_metadata(path: str) -> tuple[int, int, dict]:
@@ -43,6 +44,19 @@ def archives(paths: list[str]) -> None:
         # GitHub refuses a file over 100 MB, and the data lives in a git branch.
         if size_mb > 95:
             print(f"\n**Warning:** {size_mb:.1f} MB is close to GitHub's 100 MB limit for one file.")
+
+
+def streams() -> None:
+    with open(os.path.join(OUT_DIR, "streams", "report.json"), encoding="utf-8") as f:
+        report = json.load(f)
+    fit, osm = report["valley_floor"], report["osm_agreement"]
+    print("\n## Streams\n")
+    print(f"Known destinations: {report['known_destinations']}. Hydrology data of {report['hydrology_generated_at']}.\n")
+    print("| of the stream length | share |\n|---|---|")
+    print(f"| on the valley floor of this map's terrain | {fit['share_on_valley_floor']:.1%} |")
+    print(f"| the same, where the ground is uneven enough to tell | {fit['share_where_ground_is_uneven']:.1%} |")
+    print(f"| kept by both tests (terrain, and OpenStreetMap on flat ground) | {fit['share_drawn']:.1%} |")
+    print(f"| drawn, 10 km2 or more, with an OpenStreetMap line within 100 m | {osm['drawn_10km2_near_osm']:.1%} |")
 
 
 def heights() -> None:
@@ -117,5 +131,7 @@ if __name__ == "__main__":
         archives(sys.argv[2:])
     elif len(sys.argv) == 2 and sys.argv[1] == "heights":
         heights()
+    elif len(sys.argv) == 2 and sys.argv[1] == "streams":
+        streams()
     else:
         sys.exit(__doc__)

@@ -34,7 +34,9 @@ export function addBuildingsWhenNeeded(map: MlMap, onAdded: () => void): void {
     map.off('zoom', check);
     map.addSource(BUILDINGS_SOURCE_ID, buildingsSource());
     map.getSource(BUILDINGS_SOURCE_ID)!.calculateTileZoom = buildingTileZoom;
-    for (const layer of buildingLayers(settings.facades)) map.addLayer(layer, FIRST_LABEL_LAYER);
+    // Under the moving water and the names of the streams layer, where that came first (overlays.ts says why).
+    const above = ['streams-flow', 'streams-names', FIRST_LABEL_LAYER].find((id) => map.getLayer(id));
+    for (const layer of buildingLayers(settings.facades)) map.addLayer(layer, above);
     let drawn = settings.facades;
     onSettings(() => {
       if (settings.facades === drawn) return;

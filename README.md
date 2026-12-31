@@ -18,7 +18,7 @@ npm run dev        # http://localhost:5173
 npm run build      # typecheck + static build in dist/
 npm test           # unit tests (Node 22.18+)
 npm run budget     # after a build: fails if startup code grows past budget.json
-npm run render-check  # after a build: draws three views in a browser, fails if one is blank or over bench/budget.json
+npm run render-check  # after a build: draws four views in a browser, fails if one is blank or over bench/budget.json
 npm run picture-check # after a build: draws the same views from this branch and from main, fails if one changed unannounced (docs/scorecard.md)
 npm run poster     # after a build: takes the picture shown while the map loads; run it when the opening view changes
 npm run score      # after a build: the plan's numbers, one per step (docs/scorecard.md); `-- --only drags,tags` for some of them
@@ -41,6 +41,7 @@ them is in the startup budget; only the buttons are.
 |---|---|---|
 | Click-for-info | Click the map: ground elevation, coordinates, the building's height and its source, and the road, stream, land cover or optional-layer feature under the click. | One feature query per click, on layers that are switched on, in a 10 px box. Nothing is fetched. |
 | Search | Place names in Hebrew and English, in a box on the map that stays when the panel is folded. | `public/search-index.json` (about 80 KB compressed), fetched when the box first gets focus. No geocoder, so no street addresses. |
+| Streams and rain trace | An optional layer: streams drawn in tiers by their Strahler order while the rest of the map steps back. A click then follows the rain of that place to its sea, with the distance and the streams on the way. Water moves on that path and on rivers that flow all year; a button stops it. | `streams/` in the map data (`pipeline/09_streams.py`), fetched when the layer is first switched on; the 6 MB behind the trace at the first click. |
 | Measure & profile | Click to draw a line: geodesic length; click the first point to close it: area in m², dunam and km²; an elevation profile with lowest, highest, climb and descent. Closing the card keeps the line for the next time; Clear empties it. | Length by Vincenty's formula on WGS84, area on the authalic sphere. Heights are read from the terrain tiles themselves (`src/tools/dem.ts`), which come from the browser's cache when the map has drawn them. |
 | Import track | A GPX or GeoJSON file is drawn on the terrain and gets the same length and profile. | Read in the browser. The file is not uploaded anywhere. |
 | Sun | A date and an hour turn the sky and the light on the buildings to the sun's direction. From zoom 15 buildings cast shadows. A time left on shows under the search box, with a button that ends it. The relief keeps its lamp in the north-west, because shading lit from the south reads inside out. | NOAA's solar position equations, for the centre of the view, in Israel time. A shadow is as long as its building's height is right, and most heights are the 9 m default. Hills cast none. |
@@ -95,7 +96,8 @@ pipeline/    builds the data, in this order
   06_fuse_heights.py       one height, height_source and height_error per building
   07_build_tiles.sh        tippecanoe -> base.pmtiles and buildings.pmtiles
   08_search_index.py       Hebrew and English place names -> public/search-index.json (committed to main)
-  build_data.sh            steps 01 and 03 to 07 in one go, with a report; what the "Build map data" workflow runs
+  09_streams.py            derived streams, cut down to the valleys of our own terrain -> streams/
+  build_data.sh            steps 01, 03 to 07 and 09 in one go, with a report; what the "Build map data" workflow runs
 scripts/     pull-data.mjs for local development
 bench/       the benchmark and the render check; nothing in it is part of the published app
 tests/       npm test (app) and python -m unittest discover -s tests -p "test_*.py" (pipeline)
@@ -115,6 +117,7 @@ python pipeline/04_moag_layers.py                            # optional
 python pipeline/05_marked_trails.py                          # optional
 python pipeline/06_fuse_heights.py                           # ~30 s
 pipeline/07_build_tiles.sh                                   # ~5 min
+python pipeline/09_streams.py                                # ~1 min; after every change of the terrain
 ```
 
 Steps 03 to 05 each download one outside source into `data-work/sources/`. Skip any of them and the build
@@ -123,7 +126,8 @@ the layers it finds in `base.pmtiles`. Step 03 reads the Tel Aviv-Yafo municipal
 derived from it are published is an open decision (see the roadmap).
 
 **Or let GitHub build it.** The "Build map data" workflow (`.github/workflows/data.yml`) runs
-`pipeline/build_data.sh` on GitHub's machines: everything above except the terrain. Start it from the Actions
+`pipeline/build_data.sh` on GitHub's machines: everything above except the terrain, which it takes from the `data` branch
+to measure the streams against. Start it from the Actions
 tab. Its `publish` field lists the optional sources allowed into the result (`trails`, `moag`, `tlv`; default
 `trails`); a source left out is still downloaded and measured, so the run's summary reports on it, but it is
 removed before the tiles are cut. The result is staged as one commit on top of `data`, on the branch named in
@@ -198,6 +202,22 @@ come, rounded to 1 m, and on its next run it writes this into the `description` 
 `terrain/tilejson.json`. Buildings are drawn as height above ground on that surface, so the map
 compares no absolute elevation across the two references today. The step this leaves where the two
 sources meet is under "Known limits".
+
+**A stream is drawn once, and only where this map's ground bears it out.** The streams come from another elevation model
+(Copernicus GLO-30, through [3D-hydrology](https://github.com/Zeevmala/3D-hydrology)), so a line can lie beside its valley here. `pipeline/09_streams.py`
+reads our terrain across every stream, each 25 m along it, and keeps a stretch when no ground on its own valley's cross-section is more
+than 2.5 m lower, half the interval of the contours our terrain is made from. That holds for 92% of the length, and for 90%
+where the ground is uneven enough to tell. On flat ground (21% of the length) the test passes everything and proves nothing, so
+there a stream of 10 km² or more must have an OpenStreetMap line within 100 m. Where a derived stretch is left out, the
+OpenStreetMap line stays; where it is drawn, the OpenStreetMap line goes. The build stops if under 90% passes or if a known place
+drains to the wrong sea. In a trace, the stretches that failed are dashed and still.
+
+**Moving water is a layer of its own and not stepped dashes.** For every new dash pattern MapLibre lays the line's tiles
+out again and redraws all that lies on the terrain (read in the source of 6.22). `src/tools/flow-layer.ts` draws streaks in a
+custom layer instead, which only repaints: about 30 times a second while water is in view, and not at all when none is, when the
+layer is off, when the tab is hidden or when the water is paused. It starts paused where the system asks for less motion.
+Rivers that may move are a list (`PERENNIAL_RIVERS` in `pipeline/config.py`), because the open map leaves the tag for
+seasonal water off rivers that are dry most of the year.
 
 **Explore mode drives the camera through one endless animation.** A `jumpTo` a frame would fire `moveend` a frame, and
 MapLibre writes the address then. `src/tools/explore.ts` starts one `easeTo` that never finishes and replaces its camera
@@ -323,6 +343,9 @@ the right side in the map (`viewPadding`) and in the picture shown first (`index
   tiles. Figures computed 22 December 2026 with the NGA EGM96 and EGM2008 grids from PROJ-data.
 - **In the English interface, labels exist only where the source has an English name**: about 1,300
   localities and 1,150 neighbourhoods in Israel. There, places mapped only in Hebrew or Arabic are unlabelled.
+- **The streams are flow paths computed from an elevation model**, not a survey of channels. Ditches, culverts and
+  diversions are not in it. In the Golan only about half of the length fits our terrain, which lies about 150 m off its place
+  there, so many streams are missing until that is corrected and `09_streams.py` is run again.
 - **Building footprints are a mix** of OpenStreetMap (hand-drawn) and Microsoft ML Buildings
   (model-derived, blockier, sometimes merged).
 - **No boundaries are drawn.** The extent is a plain bounding box.
@@ -393,6 +416,7 @@ in that folder, and put `VITE_OFEK_TILE_URL=http://localhost:8787` in `.env.loca
 - Vector data: [Overture Maps](https://overturemaps.org) release 2026-11-18.0, which includes © OpenStreetMap contributors (ODbL), Microsoft ML Buildings (CDLA-Permissive-2.0) and ESA WorldCover (CC BY 4.0).
 - Aerial imagery (optional): Ofek WMTS mosaic `arzi2025_2026`. Off unless the build gets the proxy address; see "Optional aerial imagery (Ofek)" above. Its capabilities list no fees or access constraints but give no licence or attribution terms, so public use still needs Ofek's confirmation.
 - Bike tracks and stream lines: OpenStreetMap, through the same Overture release.
+- Streams and rain trace (`streams/`): the published files of [3D-hydrology](https://github.com/Zeevmala/3D-hydrology), derived from Copernicus GLO-30 and named from OpenStreetMap (ODbL); rivers and the lines that stay are OpenStreetMap through the same Overture release. The credit Copernicus asks for is in the map's credits while the layer is on: "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved".
 - Search index (`public/search-index.json`): place names from the divisions theme of the same Overture release (© OpenStreetMap contributors, ODbL, among its sources). The file names its source in its `attribution` field.
 - Street names (`public/streets-tlv.json`): the transportation theme of the same Overture release (© OpenStreetMap contributors, ODbL). The file names its source in its `attribution` field.
 - Optional layers, present only if their pipeline step was run: marked trails from OpenStreetMap through the Overpass API (ODbL); forest reserves and drainage sub-basins from the Ministry of Agriculture's open GIS, which the ministry lists on data.gov.il under that site's open licence (credit required; the listing was read from a third party's notes and should be confirmed before publishing).

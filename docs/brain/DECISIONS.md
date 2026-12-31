@@ -78,6 +78,17 @@ held when this file was started, each with where it is stated.
 - 2026-12-29: The buildings source has its own rule for tile depth, because MapLibre's asks for coarser tiles far away and
   the archive has none. Coarser building tiles would be the other way, and need a data rebuild. (README, "Building tiles do
   not thin out with distance")
+- 2026-12-29: Streams come from Zeevmala/3D-hydrology and are drawn only where this map's own terrain, or on flat ground
+  OpenStreetMap, bears them out; elsewhere the OpenStreetMap line stays. `pipeline/09_streams.py` runs again after every
+  change of the terrain, and the thresholds are not tuned to bring back the Golan, whose terrain is misplaced. The files are
+  in `streams/`, apart from `base.pmtiles`, so either can be rebuilt without the other. (README, "A stream is drawn once")
+- 2026-12-29: Water is drawn moving only on a traced path and on a named list of rivers with evidence that they flow all
+  year: the Jordan and its three sources, the Yarmuk, the Zarqa, the Yarkon and the Alexander. The Kishon is out because
+  sources conflict; the Taninim, Hadera, Naaman, Litani, Mujib and Zerka Ma'in because no evidence was found; the
+  Arava stream, Ruqqad and Dhuleil because they are dry most of the year although the open map does not say so. (README, "Moving water is a
+  layer of its own")
+- 2026-12-29: The movement is a custom WebGL layer. Stepping `line-dasharray` reloads tiles and redrapes the terrain at
+  every step. (README, same section)
 - 2026-12-29: The picture check compares a change with the commit it goes onto, both drawn on the same machine, and keeps
   no reference pictures in the repository. Another version of Chrome may draw the same page slightly differently, so stored
   pictures would need a tolerance that hides a shifted tint. A view that is meant to change is named in

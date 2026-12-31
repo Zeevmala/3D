@@ -304,6 +304,14 @@ const CHECKS = {
     return Math.round(worst);
   }, tilesIn([35.7, 33.2, 35.95, 33.5], 12))) },
   opening: { step: 18, what: 'download of the opening view at 960 x 540, MB', aim: 'about 2.1', run: () => view('', async (page, server) => round(server.log.reduce((s, r) => s + r.bytes, 0) / 1e6, 2), { viewport: { width: 960, height: 540 } }) },
+  rain: { step: 20, what: 'known places whose rain the trace takes to the right sea, of 12', aim: '12', async run() {
+    const [core] = await inApp(['tools/streams-core']);
+    const read = (name) => { const b = readFileSync(join(paths.data, 'streams', name)); return core.gunzip(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
+    const [network, lookup, fit] = [core.decodeNetwork(await read('network.bin.gz')), core.decodeLookup(await read('lookup.bin.gz')), new Uint8Array(await read('fit.bin.gz'))];
+    const { places } = JSON.parse(readFileSync(join(paths.data, 'streams/report.json'), 'utf8'));
+    return places.filter((p) => core.trace(lookup, network, fit, p.lng, p.lat)?.dest === p.dest).length;
+  } },
+  valleys: { step: 20, what: '% of the stream length on the valley floor of the map\'s terrain (the pipeline\'s measurement)', aim: '90 or more', run: async () => round(JSON.parse(readFileSync(join(paths.data, 'streams/report.json'), 'utf8')).valley_floor.share_on_valley_floor * 100, 1) },
   presets: { step: 19, what: 'presets whose view shows their own name, of 8', aim: '8', async run() {
     const { PRESETS } = (await inApp(['config']))[0];
     const NAMES = { tlv: /Tel Aviv/, jlm: /Jerusalem/, haifa: /Haifa/, masada: /Masada/, ramon: /Ramon/, kinneret: /Galilee|Kinneret/, hermon: /Hermon/, eilat: /Eilat/ };

@@ -5,7 +5,7 @@ import { addProtocol, AttributionControl, Map as MlMap, NavigationControl, setWo
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { PMTiles, Protocol } from 'pmtiles';
 import { ArchiveSource } from './archive';
-import { BASE_ARCHIVE, BUILDINGS_ARCHIVE, COUNTRY_BOUNDS, DATA_BASE, MAX_BOUNDS } from './config';
+import { BASE_ARCHIVE, BUILDINGS_ARCHIVE, COUNTRY_BOUNDS, DATA_BASE, MAX_BOUNDS, streamsFile } from './config';
 import { applyLang, getLang, mapLocale, t } from './i18n';
 import { initPanel, viewPadding } from './panel';
 import { smoothEdges } from './quality';
@@ -28,8 +28,9 @@ function main(): void {
   // The base archive is read by three sources (style.ts); register it here so the panel can ask it which layers it holds.
   const base = new PMTiles(new ArchiveSource(BASE_ARCHIVE));
   protocol.add(base);
-  // Named here for its reader (archive.ts); nothing of it is fetched until the camera comes near (buildings.ts).
-  protocol.add(new PMTiles(new ArchiveSource(BUILDINGS_ARCHIVE)));
+  // Named here for their reader (archive.ts); nothing of them is fetched until the camera comes near (buildings.ts) or
+  // the layer is switched on (overlays.ts).
+  for (const url of [BUILDINGS_ARCHIVE, streamsFile('streams.pmtiles')]) protocol.add(new PMTiles(new ArchiveSource(url)));
   const shared = shareTiles(protocol.tile as unknown as TileLoader, (url) => url.startsWith(`pmtiles://${DATA_BASE}`), 64);
   // Shared by both archives: the base map's three sources read the same tiles, and so do the plain and the close-up buildings.
   addProtocol('pmtiles', shared as unknown as Parameters<typeof addProtocol>[1]);

@@ -43,6 +43,21 @@ OVERPASS_SERVERS = [
     "https://overpass.private.coffee/api/interpreter",
 ]
 
+# Streams derived from Copernicus GLO-30 by Zeevmala/3D-hydrology, as its site publishes them. The files are rebuilt
+# monthly under the same address, so 09_streams.py checks them against their own manifest and measures them again.
+HYDROLOGY_URL = "https://zeevmala.github.io/3D-hydrology/data/"
+# A stream lies on the valley floor when the ground beside it is at most this much lower: half the 5 m interval of the
+# contours the terrain is made from, which is as fine as that terrain can tell.
+VALLEY_TOLERANCE_M = 2.5
+# The share of stream length, inside the area below, that must pass. Under it nothing is written.
+VALLEY_MIN_SHARE = 0.90
+# Rivers whose water may be drawn moving: flow all year is documented (docs/brain/DECISIONS.md, 2026-12-29). A missing
+# `intermittent` tag is not enough: the Arava stream and Wadi Ruqqad have none either.
+PERENNIAL_RIVERS = (
+    "River Jordan", "Nahal Dan", "Nahal Hermon", "Nahal Snir (Hatsbani)", "Yarmuk River", "Nahal Yarmukh",
+    "Zarqa River", "Nahal Yarkon", "Nahal Alexander",
+)
+
 # --- Building height fusion ----------------------------------------------------------------------------------
 
 # Sources in priority order: the first one that has a value for a building wins.

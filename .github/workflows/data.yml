@@ -1,6 +1,7 @@
 name: Build map data
-# Builds base.pmtiles and buildings.pmtiles on GitHub's machines, which can reach every source the
-# pipeline reads. Terrain is not rebuilt here (its source DEM is not downloadable by a script).
+# Builds base.pmtiles, buildings.pmtiles and streams/ on GitHub's machines, which can reach every source the
+# pipeline reads. Terrain is not rebuilt here (its source DEM is not downloadable by a script); the streams are
+# measured against the published one.
 #
 # On a pull request that touches the pipeline: a dry run. Everything is downloaded, measured and built,
 #   the report goes to the run's summary, and nothing is kept.
@@ -57,6 +58,10 @@ jobs:
           mkdir -p ~/tippecanoe-bin
           cp "$RUNNER_TEMP/tippecanoe/tippecanoe" "$RUNNER_TEMP/tippecanoe/tile-join" ~/tippecanoe-bin/
       - run: echo "$HOME/tippecanoe-bin" >> "$GITHUB_PATH"
+      - name: Fetch the published terrain the streams are measured against
+        run: |
+          git fetch -q --depth 1 origin data
+          mkdir -p out && git archive FETCH_HEAD terrain/12 | tar -x -C out
       - name: Build
         env:
           EVENT: ${{ github.event_name }}
@@ -79,6 +84,7 @@ jobs:
           path: |
             out/base.pmtiles
             out/buildings.pmtiles
+            out/streams
           retention-days: 1
           compression-level: 0
   stage:
@@ -110,9 +116,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add base.pmtiles buildings.pmtiles
+          git add base.pmtiles buildings.pmtiles streams
           if git diff --cached --quiet; then echo "The build equals the live data; nothing to stage."; exit 0; fi
-          git commit -q -m "Map data: base and buildings rebuilt (optional sources: ${PUBLISH:-none})" \
+          git commit -q -m "Map data: base, buildings and streams rebuilt (optional sources: ${PUBLISH:-none})" \
             -m "Built by $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID from $GITHUB_SHA."
           # The staging branch is rewritten by every run. It is always one commit on top of `data`,
           # so publishing it is a plain fast-forward.

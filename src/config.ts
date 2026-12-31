@@ -6,6 +6,7 @@ import type { LngLatBoundsLike } from 'maplibre-gl';
  *                             z9-12 cover Israel and its close surroundings, z5-8 a wider region.
  *   base.pmtiles              land_cover (to z9); water, places, waterways and the optional forest_reserves
  *                             and sub_basins (to z12); roads and the optional trails (to z14). English names.
+ *   streams/                  the derived stream network and what the rain trace reads (pipeline/09_streams.py)
  *   buildings.pmtiles         building, building_part, z13-14, with the fused height and its source
  */
 export const DATA_BASE = new URL('data/', document.baseURI).href;
@@ -16,6 +17,8 @@ export const DATA_BASE = new URL('data/', document.baseURI).href;
 const RELEASE = import.meta.env?.VITE_DATA_VERSION ? `?v=${import.meta.env.VITE_DATA_VERSION}` : '';
 export const BASE_ARCHIVE = `${DATA_BASE}base.pmtiles${RELEASE}`;
 export const BUILDINGS_ARCHIVE = `${DATA_BASE}buildings.pmtiles${RELEASE}`;
+/** One file of the streams layer; none is fetched before the layer is switched on. */
+export const streamsFile = (name: string): string => `${DATA_BASE}streams/${name}${RELEASE}`;
 /** Tile URL template of the base archive, shared by every source that reads it (see style.ts). */
 export const BASE_TILES = `pmtiles://${BASE_ARCHIVE}/{z}/{x}/{y}`;
 /** west, south, east, north. Pipeline WIDE_BBOX: land cover, water and places reach this far. */

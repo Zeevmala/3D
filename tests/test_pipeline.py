@@ -19,6 +19,7 @@ def load(filename: str):
     """Import a pipeline script whose name starts with a digit."""
     spec = importlib.util.spec_from_file_location(filename.removesuffix(".py").lstrip("0123456789_"), os.path.join(PIPELINE, filename))
     module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # dataclasses look their module up
     spec.loader.exec_module(module)
     return module
 
@@ -29,7 +30,10 @@ trails = load("05_marked_trails.py")
 fusion = load("06_fuse_heights.py")
 build_report = load("build_report.py")
 search = load("08_search_index.py")
+streams = load("09_streams.py")
 
+import numpy as np  # noqa: E402
+import shapely  # noqa: E402
 from shapely.geometry import box, mapping, shape  # noqa: E402
 
 
@@ -285,6 +289,125 @@ class ArchiveHeader(unittest.TestCase):
                 f.write(b"not an archive" + bytes(200))
             with self.assertRaises(ValueError):
                 build_report.archive_metadata(path)
+
+
+class Streams(unittest.TestCase):
+    """Made-up ground around 35 E 31.5 N, on zoom-12 pixels of about 16 m. Column 100 is where a stream runs south."""
+    X0, Y0 = (int(v) for v in streams.world_px(np.array([[35.0, 31.5]]))[0])
+
+    def ground(self, height) -> "streams.Ground":
+        rows, cols = np.mgrid[0:200, 0:200]
+        return streams.Ground(np.broadcast_to(height(rows, cols), (200, 200)).astype(np.int16), self.X0, self.Y0)
+
+    def lnglat(self, col: float, row: float) -> list[float]:
+        x, y = (self.X0 + col + 0.5) / streams.WORLD_PX, (self.Y0 + row + 0.5) / streams.WORLD_PX
+        return [x * 360 - 180, float(np.degrees(np.arctan(np.sinh(np.pi * (1 - 2 * y)))))]
+
+    def above(self, ground, col: float) -> np.ndarray:
+        line = np.array([self.lnglat(col, 40), self.lnglat(col, 160)])
+        return streams.above_floor(ground, streams.sample(line, np.zeros(2, int)))[0]
+
+    def test_a_stream_fits_on_the_valley_floor_and_not_on_its_side(self):
+        valley = self.ground(lambda r, c: 200 + 4 * abs(c - 100))
+        self.assertLess(self.above(valley, 100).max(), 1)
+        beside = self.above(valley, 104)
+        self.assertTrue((beside > streams.VALLEY_TOLERANCE_M).all(), beside)
+
+    def test_the_valley_behind_a_ridge_is_not_this_streams(self):
+        # The stream's own valley is at column 100. Over a ridge 10 m high the ground falls away.
+        ridge = self.ground(lambda r, c: np.where(c < 104, 200 + 3 * abs(c - 100), np.where(c < 106, 212, 100)))
+        self.assertLess(self.above(ridge, 100).max(), 1)
+
+    def test_flat_ground_is_told_from_a_valley(self):
+        line = streams.sample(np.array([self.lnglat(100, 40), self.lnglat(100, 160)]), np.zeros(2, int))
+        relief = lambda height: streams.above_floor(self.ground(height), line)[1]  # noqa: E731
+        self.assertEqual(relief(lambda r, c: np.full(r.shape, 20)).max(), 0)
+        self.assertGreater(relief(lambda r, c: 200 + 4 * abs(c - 100)).min(), 30)
+
+    def test_corners_are_rounded_close_to_the_line_and_its_ends_stay(self):
+        stairs = np.array([self.lnglat(*at) for at in ((10, 10), (10, 40), (40, 40), (40, 41))])
+        smooth = streams.rounded(stairs)
+        self.assertEqual((smooth[0].tolist(), smooth[-1].tolist(), len(smooth)), (stairs[0].tolist(), stairs[-1].tolist(), 6))
+        moved = np.hypot(*(streams.world_px(smooth[1:2]) - streams.world_px(stairs[1:2])).T) * streams.metres_per_px(31.5)
+        self.assertAlmostEqual(float(moved[0]), streams.ROUND_M, delta=0.5)
+
+    def test_unknown_ground_is_no_fit(self):
+        nothing = self.ground(lambda r, c: np.full(r.shape, streams.NO_DATA))
+        self.assertTrue(np.isnan(self.above(nothing, 100)).all())
+
+    def test_readings_cover_the_length_and_stay_on_their_line(self):
+        a, b = [self.lnglat(100, 40), self.lnglat(100, 90), self.lnglat(100, 90)], [self.lnglat(20, 20), self.lnglat(60, 20)]
+        s = streams.sample(np.array(a + b), np.array([0, 0, 0, 1, 1]))
+        self.assertAlmostEqual(s.metres[s.line == 0].sum() / s.metres[s.line == 1].sum(), 50 / 40, places=2)
+        self.assertLessEqual(s.metres.max(), streams.STEP_M)
+        self.assertEqual(set(s.piece.tolist()), {0, 3})  # nothing for the repeated vertex or between the lines
+
+    def test_a_short_exception_is_outvoted_but_not_by_the_next_line(self):
+        flag, line = np.array([1, 1, 1, 0, 1, 1, 1] + [0] * 5, bool), np.array([0] * 7 + [1] * 5)
+        self.assertEqual(streams.vote(flag, line, 5).tolist(), [True] * 7 + [False] * 5)
+
+    def test_kept_pieces_make_runs_and_two_lines_never_join(self):
+        # Vertices 0-3 and 4-6. A line's last vertex starts no piece, whatever its flag says.
+        keep, line = np.array([1, 0, 1, 1, 1, 1, 1], bool), np.array([0, 0, 0, 0, 1, 1, 1])
+        self.assertEqual(streams.runs(keep, line), [(0, 1), (2, 3), (4, 6)])
+
+    def test_near_is_measured_in_metres(self):
+        line = np.array([shapely.linestrings([[35.0, 31.0], [35.0, 32.0]])], dtype=object)
+        degree = 111_320 * np.cos(np.radians(31.5))
+        self.assertEqual(streams.near(np.array([[35 + 90 / degree, 31.5], [35 + 110 / degree, 31.5]]), line).tolist(), [True, False])
+
+    def test_a_river_takes_its_direction_from_the_streams_or_else_from_the_ground(self):
+        south = np.array([self.lnglat(100, 40), self.lnglat(100, 160)])
+        flat, slope = self.ground(lambda r, c: np.full(r.shape, 50)), self.ground(lambda r, c: 200 - r // 2)
+        none = (np.empty((0, 2)), np.empty(0, int))
+        self.assertEqual([streams.flows_down(line, south, np.zeros(2, int), flat) for line in (south, south[::-1])], [1, -1])
+        self.assertEqual([streams.flows_down(line, *none, slope) for line in (south, south[::-1])], [1, -1])
+        self.assertEqual(streams.flows_down(south, *none, flat), 0)
+
+    def network(self) -> bytes:
+        """Two streams that meet and reach the Dead Sea; the first and the third share a name."""
+        import struct
+        lines = [[(35.0, 31.6), (35.1, 31.5)], [(35.2, 31.6), (35.1, 31.5)], [(35.1, 31.5), (35.1, 31.4)]]
+        names = json.dumps([{"he": "א", "en": "Alef"}]).encode()
+        out = b"HYN1" + struct.pack("<III", 3, 6, len(names)) + struct.pack("<4I", 0, 2, 4, 6) + struct.pack("<3i", 2, 2, -1) + struct.pack("<3i", 0, -1, 0)
+        out += struct.pack("<9f", *range(9)) + bytes([2, 2, 2, 0]) + bytes([1, 1, 2, 0])
+        return out + b"".join(struct.pack("<2i", round(x * 1e5), round(y * 1e5)) for line in lines for x, y in line) + names
+
+    def test_the_network_is_read_and_followed_to_its_sea(self):
+        import struct
+        net = streams.parse_network(self.network())
+        self.assertEqual((net.next.tolist(), net.order.tolist(), net.names[0]["en"]), ([2, 2, -1], [1, 1, 2], "Alef"))
+        self.assertEqual(net.lnglat[5].tolist(), [35.1, 31.4])
+        # Three cells: one on a stream, one straight to the Red Sea, one with nothing.
+        lookup = b"HYL1" + struct.pack("<III", 3, 1, 0) + struct.pack("<ddd", 35.0, 32.0, 0.1) + struct.pack("<3i", 1, -2, -1)
+        lookup += bytes(8) + bytes(8) + bytes([2, 3, 0, 0])
+        self.assertEqual([streams.trace_destination(net, lookup, lng, 31.95) for lng in (35.05, 35.15, 35.25, 35.35)], [2, 3, 0, 0])
+        with self.assertRaises(ValueError):
+            streams.parse_network(b"HYL1" + bytes(40))
+
+    def test_crumbs_are_told_by_what_they_hang_together_with(self):
+        # Two pieces that meet, about 950 m each, and one of the same length alone.
+        points = np.array([[35.0, 31.5], [35.01, 31.5], [35.01, 31.5], [35.02, 31.5], [35.1, 31.5], [35.11, 31.5]])
+        metres = streams.joined_length([(0, 1), (2, 3), (4, 5)], points)
+        self.assertEqual(np.round(metres, -2).tolist(), [1900, 1900, 900])
+
+    def test_a_river_stops_at_a_lake_and_goes_on_behind_it(self):
+        parts = streams.outside(np.array([[35.5, 33.0], [35.5, 32.0]]), [box(35.4, 32.4, 35.6, 32.8)])
+        self.assertEqual(sorted(p.tolist() for p in parts), [[[35.5, 32.4], [35.5, 32.0]], [[35.5, 33.0], [35.5, 32.8]]])
+
+    def test_a_name_in_the_middle_of_another_stream_is_mended(self):
+        def names(*name):
+            n = len(name)
+            net = streams.Network(None, np.r_[1:n, -1], np.array(name), np.arange(n) + 1.0, None, None, None, [])
+            return streams.unbroken_names(net).tolist()
+        self.assertEqual(names(0, 0, 1, 1, 0), [0] * 5)
+        self.assertEqual(names(0, 1, 1), [0, 1, 1])
+
+    def test_a_name_is_written_along_all_its_segments(self):
+        (coords, props, last), = streams.name_runs(streams.parse_network(self.network()), np.array([True, True, True]))
+        self.assertEqual(coords.tolist(), [[35.0, 31.6], [35.1, 31.5], [35.1, 31.4]])
+        self.assertEqual((props, last), ({"name": "Alef", "name_he": "א", "order": 2}, 2))
+        self.assertEqual(len(streams.name_runs(streams.parse_network(self.network()), np.array([False, True, True]))), 1)
 
 
 if __name__ == "__main__":
